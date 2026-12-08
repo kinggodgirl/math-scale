@@ -11,210 +11,276 @@
     - 고칠 곳 찾기:  [문제·미션 데이터] → TUTORIAL / STAGES / makeProblem
                     [화면]            → App 함수의 return html`...`
   -->
+  <!-- 제목·숫자용 글꼴. 불러오지 못해도 기기 기본 글꼴로 그대로 동작합니다. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
   <style>
+    /* ── 디자인 기준 ─────────────────────────────────────────────
+       교실 교구 느낌: 칠판(초록) 위의 도구 상자, 종이 위의 저울.
+       · 면은 단색, 테두리는 먹색 2px, 그림자는 흐리지 않고 아래로 3px (눌리는 건반)
+       · 버튼은 누르는 순간 3px 내려간다 → "눌렸다"가 바로 보인다
+       · 색은 뜻이 있을 때만: 추=파랑, 풍선=주황빨강, x 상자=노랑, 같다=초록, 다르다=빨강 */
+    :root {
+      --ink: #1d2b28; --board: #1f4d43; --board-d: #0d241d; --chalk: #f3f1e7; --chalk-dim: #a8c3b8;
+      --paper: #f4f7f2; --card: #ffffff; --line: #ccd6ce;
+      --steel: #2f5c9a; --teal: #1f8a7a; --balloon: #e4572e; --box: #f4b63f; --box-d: #a86e0c; --gift: #7a5bd0;
+      --wood: #b7773a; --brass: #d9a441; --metal: #7b8a8e;
+      --ok: #2e8b57; --no: #d64533; --hl: #ffd84d; --note: #5b4bb5;
+      --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+      --body: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', Roboto, sans-serif;
+      --key: var(--ink);
+    }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-      color: #1e293b; overflow: hidden;
-    }
-    button { font-family: inherit; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-    button:focus-visible, input:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
-    #root {
-      width: 100%; height: 100vh; height: 100dvh;
-      display: flex; justify-content: center; align-items: center; padding: 12px;
-    }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; font-family: var(--body); background: var(--board); color: var(--ink); overflow: hidden; }
+    button { font-family: inherit; color: inherit; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+    #root { width: 100%; height: 100vh; height: 100dvh; display: flex; }
+    .game-window { width: 100%; height: 100%; background: var(--paper); display: flex; flex-direction: column; overflow: hidden; position: relative; }
 
-    .game-window {
-      width: 100%; max-width: 1280px; height: 100%; max-height: 880px;
-      background: #f8fafc; border-radius: 22px;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.45), 0 0 0 3px rgba(255,255,255,0.1);
-      display: flex; flex-direction: column; overflow: hidden; position: relative;
+    /* 눌리는 건반: 모든 실행 버튼의 공통 모양 */
+    .dock-btn, .num-chip, .icon-btn, .mini-btn, .hint-btn, .mode-chip {
+      border: 2px solid var(--ink); border-radius: 10px; box-shadow: 0 3px 0 var(--key);
+      font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
     }
+    .dock-btn:active:not(:disabled), .num-chip:active:not(:disabled), .icon-btn:active, .mini-btn:active, .hint-btn:active, .mode-chip:active { transform: translateY(3px); box-shadow: none; }
+    .dock-btn:disabled, .num-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    /* 1. 상단 헤더 */
-    .header-bar {
-      background: #0f172a; color: white;
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 16px; flex-shrink: 0; gap: 8px; flex-wrap: wrap;
-    }
-    .brand { font-size: 1.05rem; font-weight: 900; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-    .stage-nav { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; max-width: 100%; padding: 2px 0; }
+    /* 1. 칠판 머리줄 */
+    .header-bar { background: var(--board); color: var(--chalk); --key: var(--board-d); display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 10px; flex-shrink: 0; gap: 8px 14px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); }
+    .brand { font-family: var(--display); font-weight: 400; font-size: 1.35rem; letter-spacing: 0.01em; white-space: nowrap; }
+    .stage-nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
     .stage-nav::-webkit-scrollbar { display: none; }
-    .stage-pill {
-      padding: 7px 11px; border-radius: 16px; border: 1px solid #334155;
-      background: #1e293b; color: #94a3b8; font-weight: 800; font-size: 0.78rem;
-      cursor: pointer; transition: 0.2s; white-space: nowrap; flex-shrink: 0;
-    }
-    .stage-pill .done { color: #4ade80; margin-left: 4px; font-size: 0.7rem; }
-    .stage-pill.tutorial-pill { border-color: #f59e0b; color: #fcd34d; }
-    .stage-pill.active { background: #3b82f6; color: white; border-color: #60a5fa; box-shadow: 0 0 10px rgba(59,130,246,0.5); }
-    .stage-pill.active .done { color: #bbf7d0; }
-    .stage-pill.tutorial-pill.active { background: #f59e0b; color: #0f172a; border-color: #fde047; box-shadow: 0 0 10px rgba(245,158,11,0.5); }
-    .stage-pill.tutorial-pill.active .done { color: #14532d; }
-
-    .header-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.82rem; font-weight: 800; }
-    .stat-chip {
-      background: #1e293b; padding: 5px 10px; border-radius: 12px;
-      border: 1px solid #334155; display: flex; align-items: center; gap: 4px; white-space: nowrap;
-    }
-    .icon-btn {
-      background: #1e293b; border: 1px solid #334155; color: white;
-      min-height: 32px; padding: 0 10px; border-radius: 12px; cursor: pointer; font-size: 0.78rem;
-      font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
-    }
+    .stage-pill { padding: 6px 10px 5px; border: none; border-bottom: 4px solid transparent; background: none; color: var(--chalk-dim); font-family: var(--display); font-weight: 400; font-size: 1rem; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    .stage-pill:active { transform: translateY(2px); }
+    .stage-pill .done { color: var(--hl); margin-left: 4px; font-size: 0.75rem; font-family: var(--body); font-weight: 700; }
+    .stage-pill.active { color: var(--chalk); border-bottom-color: var(--hl); }
+    .stage-pill.adv-toggle { color: var(--chalk-dim); font-size: 0.9rem; }
+    .header-stats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.85rem; font-weight: 700; }
+    .stat-chip { color: var(--chalk); display: flex; align-items: center; gap: 4px; white-space: nowrap; padding: 0 2px; }
+    .stat-chip .star { color: var(--hl); }
+    .icon-btn { background: var(--chalk); color: var(--ink); min-height: 32px; padding: 0 10px; font-size: 0.8rem; }
     .mobile-only-btn { display: none; }
 
-    /* 2. 메인 */
+    /* 2. 작업대 */
     .main-workspace { flex: 1; display: grid; grid-template-columns: 1fr 300px; overflow: hidden; position: relative; min-height: 0; }
-    .canvas-section {
-      display: flex; flex-direction: column; align-items: center; gap: 6px;
-      padding: 12px 18px; position: relative;
-      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #e2e8f0 100%);
-      overflow: hidden; min-height: 0; min-width: 0;
-    }
-
+    .canvas-section { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 18px; position: relative; background: var(--paper); overflow: hidden; min-height: 0; min-width: 0; }
     .canvas-hud { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; z-index: 10; gap: 10px; flex-shrink: 0; }
-    .goal-guide-card {
-      background: white; padding: 9px 14px; border-radius: 14px;
-      border: 2px solid #3b82f6; flex: 1; max-width: 420px;
-      box-shadow: 0 4px 12px rgba(59,130,246,0.1);
-    }
-    .goal-guide-card.tutorial-card { border-color: #f59e0b; background: #fffbeb; }
-    .goal-guide-card.split-card { border-color: #8b5cf6; background: #f5f3ff; }
-    .goal-guide-card.warn-card { border-color: #ef4444; background: #fef2f2; }
-    .goal-badge { display: inline-block; font-size: 0.7rem; font-weight: 900; padding: 2px 7px; border-radius: 6px; margin-bottom: 3px; background: #dbeafe; color: #1d4ed8; }
-    .tutorial-card .goal-badge { background: #fef3c7; color: #b45309; }
-    .split-card .goal-badge { background: #ede9fe; color: #6d28d9; }
-    .warn-card .goal-badge { background: #fee2e2; color: #b91c1c; }
-    .goal-guide-card.solo-card { border-color: #0d9488; background: #f0fdfa; }
-    .solo-card .goal-badge { background: #ccfbf1; color: #0f766e; }
-    .hint-btn { margin-top: 6px; background: #fff; border: 1.5px dashed #94a3b8; color: #334155; border-radius: 9px; padding: 5px 10px; font-size: 0.74rem; font-weight: 800; cursor: pointer; min-height: 30px; }
-    .mode-row { display: flex; gap: 6px; flex-wrap: wrap; }
-    .mode-chip { border: 2px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 10px; padding: 8px 10px; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
-    .mode-chip.active { border-color: #2563eb; background: #dbeafe; color: #1d4ed8; }
-    .goal-title { font-size: 0.86rem; font-weight: 900; color: #0f172a; line-height: 1.35; }
-    .goal-sub { font-size: 0.76rem; color: #475569; margin-top: 3px; font-weight: 600; line-height: 1.35; }
+
+    /* 안내 쪽지 */
+    .goal-guide-card { background: var(--card); padding: 9px 14px 10px 16px; border: 2px solid var(--ink); border-left-width: 10px; border-left-color: var(--steel); border-radius: 4px 12px 12px 4px; flex: 1; max-width: 430px; }
+    .goal-guide-card.tutorial-card { border-left-color: var(--box); }
+    .goal-guide-card.split-card { border-left-color: var(--note); }
+    .goal-guide-card.warn-card { border-left-color: var(--no); background: #fff3f0; }
+    .goal-guide-card.solo-card { border-left-color: var(--teal); }
+    .goal-badge { font-size: 0.74rem; font-weight: 700; color: #51615c; margin-bottom: 2px; }
+    .warn-card .goal-badge { color: var(--no); }
+    .goal-title { font-size: 0.95rem; font-weight: 700; line-height: 1.35; }
+    .goal-sub { font-size: 0.8rem; color: #45544f; margin-top: 3px; line-height: 1.4; }
+    .hint-btn { margin-top: 8px; background: var(--card); padding: 4px 10px; font-size: 0.76rem; min-height: 30px; }
 
     .hud-right-group { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-    .equation-hud {
-      background: white; padding: 6px 22px; border-radius: 16px;
-      border: 3px solid #cbd5e1; font-size: 1.65rem; font-weight: 900;
-      display: flex; align-items: center; gap: 12px; white-space: nowrap;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.06);
-    }
-    .sign-badge { width: 34px; height: 34px; border-radius: 9px; color: white; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; }
-    .sign-badge.equal { background: #16a34a; }
-    .sign-badge.unequal { background: #dc2626; }
-    .sign-badge.unknown { background: #94a3b8; }
-    .blank-box { display: inline-block; min-width: 1.5em; text-align: center; border: 3px dashed #f59e0b; border-radius: 8px; background: #fffbeb; padding: 0 6px; margin: 0 2px; color: #b45309; }
-    .weight-pos.alt { background: linear-gradient(180deg, #5eead4 0%, #0f766e 100%); border-color: #134e4a; }
-    .weight-pos.alt::before { border-color: #134e4a; }
-    .weight-pos.mine { outline: 2px dashed #f59e0b; outline-offset: 2px; }
-    .hold-tag { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); background: #fff; border: 2px solid #94a3b8; color: #334155; font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 10px; white-space: nowrap; z-index: 5; }
-    .guess-dock { min-width: 44px; text-align: center; font-size: 1.2rem; font-weight: 900; background: #fffbeb; color: #b45309; border: 2px dashed #f59e0b; border-radius: 10px; padding: 3px 8px; }
-    .stage-pill.adv-toggle { border-style: dashed; color: #cbd5e1; }
-    .moves-hud { background: #fffbeb; border: 2px solid #fde68a; border-radius: 12px; padding: 6px 12px; text-align: right; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.04); }
-    .moves-hud .count { font-size: 0.88rem; font-weight: 900; color: #b45309; }
-    .moves-hud .target { font-size: 0.7rem; color: #92400e; font-weight: 700; }
-    .moves-hud .stars { letter-spacing: 2px; font-size: 0.9rem; }
+    .equation-hud { background: var(--card); padding: 6px 20px 4px; border: 2px solid var(--ink); border-radius: 12px; font-family: var(--display); font-weight: 400; font-size: 2rem; line-height: 1.2; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+    .sign-badge { width: 38px; height: 38px; border: 2px solid var(--ink); border-radius: 8px; color: #fff; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; padding-top: 2px; animation: signPop 0.28s ease-out; }
+    .sign-badge.equal { background: var(--ok); }
+    .sign-badge.unequal { background: var(--no); }
+    .sign-badge.unknown { background: #8c9a96; }
+    .blank-box { display: inline-block; min-width: 1.5em; text-align: center; border: 3px dashed var(--box-d); border-radius: 8px; background: #fff7df; padding: 0 6px; margin: 0 2px; }
+    .moves-hud { font-size: 0.8rem; font-weight: 700; text-align: right; white-space: nowrap; line-height: 1.35; }
+    .moves-hud .count { font-size: 0.9rem; }
+    .moves-hud .target { color: #51615c; font-weight: 600; font-size: 0.74rem; }
+    .moves-hud .stars { letter-spacing: 2px; font-size: 1.05rem; }
+    .star-on { color: #f2a900; } .star-off { color: #c3ccc6; }
 
     /* 저울 무대 */
     .scale-stage-center { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; min-height: 0; }
-    .stage-toast {
-      position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 20;
-      max-width: 94%; width: max-content; text-align: center; cursor: pointer;
-      padding: 8px 14px; border-radius: 16px; font-weight: 800; font-size: 0.82rem; line-height: 1.35;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.12); border: 2px solid; animation: fadeIn 0.2s ease;
-    }
-    .stage-toast.error { background: #fef2f2; border-color: #f87171; color: #b91c1c; }
-    .stage-toast.info { background: #eff6ff; border-color: #60a5fa; color: #1d4ed8; }
-    .clear-banner {
-      position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 25;
-      background: rgba(236,253,245,0.98); border: 2px solid #10b981; border-radius: 16px; padding: 10px 18px;
-      display: flex; align-items: center; gap: 12px; max-width: 96%; width: max-content;
-      box-shadow: 0 12px 30px rgba(16,185,129,0.28); animation: popIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
-    }
-    .clear-banner .txt { max-width: 420px; }
-    .clear-banner .main { font-weight: 900; color: #065f46; font-size: 0.92rem; line-height: 1.35; }
-    .clear-banner .sub { font-size: 0.76rem; color: #047857; margin-top: 2px; }
-
-    .clear-banner.open-box { background: rgba(255,251,235,0.98); border-color: #f59e0b; box-shadow: 0 12px 30px rgba(245,158,11,0.25); }
-    .clear-banner.open-box .main { color: #92400e; white-space: nowrap; }
-    .stepper { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 1.05rem; white-space: nowrap; }
-    .stepper .guess { min-width: 52px; text-align: center; font-size: 1.3rem; background: #fff; border: 2px solid #f59e0b; border-radius: 10px; padding: 2px 8px; }
-    .num-chip.light { background: #fff; color: #0f172a; border-color: #94a3b8; font-size: 1.15rem; min-width: 40px; height: 40px; }
+    .stage-toast { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: 94%; width: max-content; text-align: center; cursor: pointer; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 10px; font-weight: 700; font-size: 0.85rem; line-height: 1.35; background: var(--card); }
+    .stage-toast.error { background: #ffe1da; }
+    .stage-toast.info { background: #e3efff; }
     .stage-toast.low { top: auto; bottom: 4px; }
-    .badge-toast { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 60; background: #0f172a; color: #fde047; border: 2px solid #facc15; border-radius: 16px; padding: 10px 18px; font-weight: 900; font-size: 0.9rem; max-width: 92%; width: max-content; text-align: center; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,0.35); animation: popIn 0.35s cubic-bezier(0.34,1.56,0.64,1); }
-    .badge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .badge-card { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 12px; border: 2px solid #e2e8f0; background: #f8fafc; opacity: 0.75; }
-    .badge-card.got { border-color: #facc15; background: #fffbeb; opacity: 1; }
-    .badge-card .ico { font-size: 1.6rem; }
-    .badge-card .nm { font-weight: 900; font-size: 0.82rem; color: #0f172a; }
-    .badge-card .how { font-size: 0.7rem; color: #64748b; line-height: 1.3; }
-    @media (max-width: 420px) { .badge-grid { grid-template-columns: 1fr; } }
+    .clear-banner { position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 25; background: #e6f6ea; border: 2px solid var(--ink); border-radius: 14px; padding: 10px 16px; display: flex; align-items: center; gap: 12px; max-width: 96%; width: max-content; box-shadow: 0 4px 0 var(--ink); animation: bannerIn 0.25s ease-out; }
+    .clear-banner .txt { max-width: 420px; }
+    .clear-banner .main { font-weight: 700; font-size: 0.98rem; line-height: 1.35; }
+    .clear-banner .sub { font-size: 0.8rem; color: #33443f; margin-top: 2px; }
+    .banner-stars { font-size: 1.7rem; letter-spacing: 2px; white-space: nowrap; }
+    .clear-banner.open-box { background: #fff3c9; }
+    .clear-banner.open-box .main { white-space: nowrap; }
+    .stepper { display: flex; align-items: center; gap: 6px; font-family: var(--display); font-size: 1.3rem; white-space: nowrap; }
+    .stepper .guess { min-width: 52px; text-align: center; font-size: 1.5rem; background: var(--card); border: 2px solid var(--ink); border-radius: 8px; padding: 2px 8px 0; }
+
     .scale-sizer { position: relative; flex-shrink: 0; }
     .scale-area { position: absolute; left: 0; top: 0; width: 620px; height: 380px; transform-origin: 0 0; }
-    .scale-beam {
-      position: absolute; left: 100px; top: 236px; width: 420px; height: 16px;
-      background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%);
-      border: 2px solid #92400e; border-radius: 10px; z-index: 3;
-      box-shadow: 0 6px 14px rgba(0,0,0,0.18);
-      transition: transform 0.7s cubic-bezier(0.34,1.55,0.64,1);
-    }
-    .scale-pointer { width: 8px; height: 40px; background: linear-gradient(180deg, #ef4444, #991b1b); position: absolute; left: 50%; top: -32px; transform: translateX(-50%); border-radius: 4px 4px 0 0; border: 1px solid #7f1d1d; }
-    .scale-center-cap { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fef08a, #b45309); border: 2px solid #78350f; position: absolute; left: 50%; top: -9px; transform: translateX(-50%); }
-    .scale-stand { width: 28px; height: 112px; background: linear-gradient(90deg, #475569 0%, #94a3b8 45%, #1e293b 100%); position: absolute; left: 296px; top: 244px; z-index: 2; border-radius: 8px 8px 0 0; }
-    .scale-base { width: 200px; height: 22px; background: linear-gradient(180deg, #475569 0%, #0f172a 100%); position: absolute; left: 210px; top: 352px; z-index: 2; border-radius: 14px 14px 4px 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
+    .scale-beam { position: absolute; left: 100px; top: 236px; width: 420px; height: 16px; background: var(--wood); border: 2px solid var(--ink); border-radius: 8px; z-index: 3; transition: transform 0.7s cubic-bezier(0.34,1.55,0.64,1); }
+    .scale-pointer { width: 6px; height: 36px; background: var(--no); border: 2px solid var(--ink); border-bottom: none; position: absolute; left: 50%; top: -34px; transform: translateX(-50%); border-radius: 4px 4px 0 0; }
+    .scale-center-cap { width: 28px; height: 28px; border-radius: 50%; background: var(--brass); border: 2px solid var(--ink); position: absolute; left: 50%; top: -8px; transform: translateX(-50%); }
+    .scale-stand { width: 24px; height: 112px; background: var(--metal); border: 2px solid var(--ink); position: absolute; left: 298px; top: 244px; z-index: 2; }
+    .scale-base { width: 200px; height: 22px; background: var(--ink); position: absolute; left: 210px; top: 352px; z-index: 2; border-radius: 12px 12px 3px 3px; }
+    .hold-tag { position: absolute; left: 50%; top: 28px; transform: translateX(-50%); background: var(--hl); border: 2px solid var(--ink); font-size: 0.74rem; font-weight: 700; padding: 3px 9px; border-radius: 8px; white-space: nowrap; z-index: 5; }
 
-    .plate-wrapper {
-      position: absolute; bottom: 12px; width: 190px;
-      display: flex; flex-direction: column; align-items: center;
-      transform-origin: 50% 100%;
-      transition: transform 0.7s cubic-bezier(0.34,1.55,0.64,1);
-    }
+    .plate-wrapper { position: absolute; bottom: 12px; width: 190px; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 100%; transition: transform 0.7s cubic-bezier(0.34,1.55,0.64,1); }
     .plate-wrapper.left { left: -95px; }
     .plate-wrapper.right { right: -95px; }
-    .plate { width: 184px; height: 16px; background: linear-gradient(180deg, #f1f5f9 0%, #64748b 100%); border-radius: 4px 4px 26px 26px; border-top: 3px solid #ffffff; box-shadow: 0 8px 16px rgba(0,0,0,0.18); }
-    .plate-pillar { width: 8px; height: 14px; background: #92400e; }
-    .plate-role-tag { position: absolute; bottom: -27px; font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 10px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-    .tag-x-goal { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
-    .tag-num-goal { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .plate-load { display: flex; flex-direction: column; align-items: center; }
+    .plate { width: 184px; height: 14px; background: #dfe5e3; border: 2px solid var(--ink); border-radius: 3px 3px 22px 22px; }
+    .plate-pillar { width: 8px; height: 14px; background: var(--ink); }
+    .plate-role-tag { position: absolute; bottom: -27px; font-size: 0.74rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; border: 1.5px solid var(--ink); }
+    .tag-x-goal { background: #ffe9ad; }
+    .tag-num-goal { background: #dbe8f8; }
 
     .items-box { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 4px; width: 184px; min-height: 50px; padding-bottom: 4px; }
-    .item {
-      display: flex; align-items: center; justify-content: center; padding: 0; border: none;
-      font-weight: 900; cursor: pointer; position: relative; font-family: inherit;
-      animation: itemDrop 0.3s cubic-bezier(0.34,1.56,0.64,1); transition: transform 0.15s;
-    }
-    @media (hover: hover) { .item:hover { transform: scale(1.15) translateY(-3px); z-index: 10; } }
-    .box-x { width: 38px; height: 38px; background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%); color: #78350f; border: 2px solid #b45309; border-radius: 9px; font-size: 1.2rem; box-shadow: inset 0 2px 3px rgba(255,255,255,0.8), 0 4px 6px rgba(0,0,0,0.15); }
-    .box-gift { width: 40px; height: 40px; background: linear-gradient(135deg, #c084fc 0%, #7e22ce 100%); color: white; border: 2px solid #581c87; border-radius: 9px; font-size: 1.25rem; box-shadow: inset 0 2px 3px rgba(255,255,255,0.6), 0 4px 8px rgba(126,34,206,0.3); }
-    .box-x.opened { background: linear-gradient(135deg, #dcfce7 0%, #86efac 100%); border: 2px dashed #16a34a; color: #15803d; width: auto; padding: 4px 10px; font-size: 1rem; cursor: default; }
-    .box-neg-x { width: 38px; height: 42px; background: radial-gradient(circle at 30% 30%, #fda4af, #e11d48); color: white; border: 2px solid #9f1239; border-radius: 50% 50% 42% 42%; margin-bottom: 10px; font-size: 0.95rem; animation: floatBalloon 2.2s ease-in-out infinite; }
-    .weight-pos { width: 30px; height: 28px; background: linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%); border: 2px solid #1e3a8a; border-radius: 7px 7px 4px 4px; color: white; font-size: 0.82rem; margin-top: 6px; box-shadow: inset 0 2px 2px rgba(255,255,255,0.5), 0 4px 6px rgba(0,0,0,0.2); }
-    .weight-pos::before { content: ''; position: absolute; top: -7px; width: 11px; height: 5px; border: 2px solid #1e3a8a; border-bottom: none; border-radius: 8px 8px 0 0; }
-    .balloon-neg { width: 30px; height: 36px; background: radial-gradient(circle at 30% 30%, #ff8787, #dc2626 80%); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; color: white; font-size: 0.78rem; margin-bottom: 12px; box-shadow: 0 6px 12px rgba(220,38,38,0.25); animation: floatBalloon 2s ease-in-out infinite; }
-    .balloon-neg::after { content: ''; position: absolute; bottom: -10px; width: 1.5px; height: 10px; background: #94a3b8; }
-    .item.distractor { outline: 2px dashed rgba(239,68,68,0.65); outline-offset: 2px; }
-    .item.temp { outline: 2px solid #fde047; z-index: 15; }
-    /* 물건이 많을 때는 작게 그려서 접시 밖으로 넘치지 않게 */
+    .item { display: flex; align-items: center; justify-content: center; padding: 0; border: 2px solid var(--ink); font-family: var(--display); font-weight: 400; cursor: pointer; position: relative; animation: itemDrop 0.25s cubic-bezier(0.34,1.4,0.64,1); }
+    .item:active { transform: scale(0.9); }
+    .box-x { width: 38px; height: 38px; background: var(--box); color: var(--ink); border-radius: 5px; font-size: 1.35rem; padding-top: 2px; }
+    .box-x::after { content: ''; position: absolute; left: 0; right: 0; top: 7px; height: 0; border-top: 2px solid var(--box-d); }
+    .box-gift { width: 40px; height: 40px; background: var(--gift); color: #fff; border-radius: 5px; font-size: 1.3rem; padding-top: 2px; }
+    .box-gift::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 6px; margin-left: -3px; background: var(--hl); opacity: 0.9; }
+    .box-gift::after { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 6px; background: var(--hl); opacity: 0.9; }
+    .box-x.opened { background: #dff3e4; border-style: dashed; width: auto; height: 38px; padding: 2px 10px 0; font-size: 1.15rem; cursor: default; }
+    .box-x.opened::after { display: none; }
+    .box-neg-x { width: 38px; height: 42px; background: var(--balloon); color: #fff; border-radius: 50% 50% 42% 42%; margin-bottom: 10px; font-size: 1rem; animation: floatBalloon 2.4s ease-in-out infinite; }
+    .weight-pos { width: 30px; height: 28px; background: var(--steel); border-radius: 6px 6px 3px 3px; color: #fff; font-size: 0.95rem; padding-top: 2px; margin-top: 7px; }
+    .weight-pos::before { content: ''; position: absolute; top: -8px; left: 50%; margin-left: -6px; width: 12px; height: 6px; border: 2px solid var(--ink); border-bottom: none; border-radius: 7px 7px 0 0; }
+    .weight-pos.alt { background: var(--teal); }
+    .weight-pos.mine { box-shadow: 0 0 0 3px var(--hl); }
+    .balloon-neg { width: 30px; height: 36px; background: var(--balloon); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; color: #fff; font-size: 0.85rem; margin-bottom: 12px; animation: floatBalloon 2.2s ease-in-out infinite; }
+    .balloon-neg::after { content: ''; position: absolute; bottom: -12px; left: 50%; width: 0; height: 10px; border-left: 2px solid var(--ink); }
+    .item.distractor { box-shadow: 0 0 0 3px #ffc9bd; }
+    .item.temp { box-shadow: 0 0 0 3px var(--hl); z-index: 15; }
     .items-box.compact { gap: 3px; }
-    .compact .box-x, .compact .box-gift { width: 30px; height: 30px; font-size: 0.95rem; border-radius: 7px; }
-    .compact .box-neg-x { width: 30px; height: 33px; font-size: 0.78rem; margin-bottom: 8px; }
-    .compact .weight-pos { width: 24px; height: 22px; font-size: 0.68rem; margin-top: 5px; }
-    .compact .weight-pos::before { top: -6px; width: 9px; height: 4px; }
-    .compact .balloon-neg { width: 24px; height: 28px; font-size: 0.62rem; margin-bottom: 9px; }
-    .compact .balloon-neg::after { bottom: -8px; height: 8px; }
+    .compact .box-x, .compact .box-gift { width: 30px; height: 30px; font-size: 1.05rem; }
+    .compact .box-neg-x { width: 30px; height: 33px; font-size: 0.8rem; margin-bottom: 8px; }
+    .compact .weight-pos { width: 24px; height: 22px; font-size: 0.75rem; margin-top: 6px; }
+    .compact .weight-pos::before { top: -7px; margin-left: -5px; width: 10px; height: 5px; }
+    .compact .balloon-neg { width: 24px; height: 28px; font-size: 0.68rem; margin-bottom: 10px; }
+    .compact .balloon-neg::after { bottom: -10px; height: 8px; }
 
     /* 풍선이 추를 달고 날아가기 */
-    .item.fly { animation: flyAway 1.05s cubic-bezier(0.5,0,0.8,0.4) both; z-index: 30; pointer-events: none; outline: none; }
-    .item .partner { position: absolute; left: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; margin: 0; animation: partnerIn 0.25s ease-out both; }
-    .item .partner.up { bottom: calc(100% + 9px); transform: translateX(-50%); }
-    .item .partner.down { top: calc(100% + 11px); transform: translateX(-50%); }
-    .item .partner.balloon-neg, .item .partner.box-neg-x { animation: partnerIn 0.25s ease-out both; }
-    .item .partner.box-x, .item .partner.box-neg-x { width: 30px; height: 30px; font-size: 0.8rem; }
+    .item.fly { animation: flyAway 1.05s cubic-bezier(0.5,0,0.8,0.4) both; z-index: 30; pointer-events: none; box-shadow: none; }
+    .item .partner { position: absolute; left: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid var(--ink); margin: 0; animation: partnerIn 0.25s ease-out both; }
+    .item .partner.up { bottom: calc(100% + 10px); transform: translateX(-50%); }
+    .item .partner.down { top: calc(100% + 12px); transform: translateX(-50%); }
+    .item .partner.box-x, .item .partner.box-neg-x { width: 30px; height: 30px; font-size: 0.85rem; }
+    .poof-effect { position: absolute; top: 100%; margin-top: 30px; z-index: 20; background: var(--hl); border: 2px solid var(--ink); padding: 3px 10px; border-radius: 8px; font-weight: 700; font-size: 0.82rem; animation: poofAnim 1.15s ease-out forwards; pointer-events: none; white-space: nowrap; }
+
+    /* 나눠 담기 */
+    .multi-scales-workspace { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; position: absolute; inset: 0; overflow-y: auto; padding: 4px; gap: 8px; }
+    .mini-scales-container { margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap; }
+    .mini-scale-card { background: var(--card); border: 2px dashed #8d9b96; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; position: relative; }
+    .mini-scale-card.source-card { border-style: solid; border-color: var(--ink); }
+    .mini-scale-card.equal-ready { border: 2px solid var(--ink); background: #e6f6ea; }
+    .mini-badge { font-size: 0.74rem; font-weight: 700; color: #51615c; }
+    .mini-eq { font-family: var(--display); font-size: 1.05rem; margin-top: 1px; }
+    .split-control-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; background: var(--card); padding: 8px 12px 10px; border: 2px solid var(--ink); border-radius: 12px; flex-shrink: 0; margin-bottom: auto; position: sticky; bottom: 0; z-index: 5; }
+    .split-control-bar .lbl { font-size: 0.78rem; font-weight: 700; }
+
+    /* 3. 도구 상자 (칠판 받침) */
+    .floating-dock { background: var(--board); color: var(--chalk); --key: var(--board-d); padding: 10px 14px 12px; border: 2px solid var(--ink); border-radius: 14px; display: flex; align-items: center; gap: 8px 6px; z-index: 15; flex-wrap: wrap; justify-content: center; flex-shrink: 0; width: 100%; max-width: 980px; }
+    .dock-section { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 4px; border-right: 2px dotted rgba(243,241,231,0.35); }
+    .dock-section:last-child { border-right: none; padding-right: 0; }
+    .dock-label { font-size: 0.8rem; color: var(--chalk-dim); font-weight: 700; margin-right: 2px; white-space: nowrap; }
+    .needs-select .dock-label { color: var(--ink); background: var(--hl); padding: 2px 7px; border-radius: 6px; }
+    .dock-btn { min-height: 38px; padding: 6px 12px; font-size: 0.86rem; color: var(--ink); }
+    .dock-btn.locked-action { opacity: 0.6; }
+    .dock-btn.pulse-highlight { outline: 3px solid var(--hl); outline-offset: 2px; }
+    .d-pos { background: #8fb4e8; }
+    .d-neg { background: #f4937b; }
+    .d-xpos { background: var(--box); }
+    .d-xneg { background: #f4937b; }
+    .d-div { background: #c3b6f2; }
+    .d-green { background: #86d39f; }
+    .d-util { background: #d5ddd8; }
+    .d-light { background: var(--chalk); }
+    .num-chip { min-width: 36px; height: 36px; padding: 0 9px; background: var(--chalk); color: var(--ink); font-size: 0.86rem; }
+    .num-chip.active { background: var(--hl); transform: translateY(3px); box-shadow: none; }
+    .num-chip.light { background: var(--card); font-size: 1.2rem; min-width: 40px; height: 40px; }
+    .guess-dock { min-width: 46px; text-align: center; font-family: var(--display); font-size: 1.4rem; background: #fff7df; color: var(--ink); border: 3px dashed var(--box-d); border-radius: 8px; padding: 2px 8px 0; }
+
+    /* 풀이 노트: 줄 공책 */
+    .notebook-sidebar { background: #fffef8; border-left: 2px solid var(--ink); display: flex; flex-direction: column; height: 100%; overflow: hidden; min-height: 0; }
+    .notebook-header { padding: 10px 14px; border-bottom: 2px solid var(--ink); font-family: var(--display); font-weight: 400; font-size: 1.1rem; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .notebook-header .n { font-family: var(--body); font-weight: 600; font-size: 0.76rem; color: #51615c; margin-left: 4px; }
+    .notebook-body { flex: 1; overflow-y: auto; padding: 4px 12px 12px 0; display: flex; flex-direction: column;
+      background-image: linear-gradient(to right, transparent 27px, #f3b5a8 27px, #f3b5a8 29px, transparent 29px), repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #d6e3ee 27px, #d6e3ee 28px);
+      background-attachment: local; }
+    .log-step { padding: 0 0 0 40px; min-height: 56px; }
+    .log-action { font-size: 0.74rem; color: #51615c; font-weight: 600; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log-eq { font-family: var(--display); font-size: 1.25rem; line-height: 28px; }
+    .log-step.final .log-eq, .log-step.final .log-action { color: var(--ok); }
+    .log-note { font-size: 0.74rem; color: var(--note); font-weight: 600; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .notebook-footer { padding: 10px 14px; border-top: 2px solid var(--ink); font-size: 0.76rem; color: #45544f; line-height: 1.45; background: var(--paper); }
+    .mini-btn { background: var(--card); padding: 3px 9px; font-size: 0.74rem; font-family: var(--body); box-shadow: 0 2px 0 var(--ink); }
+
+    /* 창 */
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(13,36,29,0.6); z-index: 50; display: flex; justify-content: center; align-items: center; padding: 16px; }
+    .modal-card { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; padding: 20px; box-shadow: 0 6px 0 var(--ink); }
+    .modal-card h3 { margin: 0 0 10px 0; font-family: var(--display); font-weight: 400; font-size: 1.35rem; }
+    .modal-card p, .modal-card li { font-size: 0.88rem; line-height: 1.55; }
+    .modal-card ul { margin: 6px 0 12px; padding-left: 18px; }
+    .custom-input-row { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--paper); border: 2px solid var(--line); padding: 12px; border-radius: 10px; margin-bottom: 10px; font-family: var(--display); font-size: 1.25rem; flex-wrap: wrap; }
+    .custom-input-row input { width: 54px; height: 40px; text-align: center; font-family: var(--display); font-size: 1.2rem; border: 2px solid var(--ink); border-radius: 8px; background: var(--card); }
+    .preview-row { text-align: center; font-family: var(--display); font-size: 1.5rem; padding: 10px; border-radius: 10px; background: #e6f6ea; border: 2px solid var(--ink); margin-bottom: 10px; line-height: 1.4; }
+    .preview-row.bad { background: #ffe1da; font-family: var(--body); font-weight: 700; font-size: 0.86rem; }
+    .link-box { width: 100%; font-size: 0.76rem; padding: 8px; border: 2px solid var(--ink); border-radius: 8px; margin-top: 8px; font-family: inherit; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .mode-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .mode-chip { background: var(--card); padding: 7px 10px; font-size: 0.82rem; }
+    .mode-chip.active { background: var(--hl); transform: translateY(3px); box-shadow: none; }
+
+    .badge-toast { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 60; background: var(--hl); border: 2px solid var(--ink); border-radius: 12px; padding: 9px 16px; font-weight: 700; font-size: 0.92rem; max-width: 92%; width: max-content; text-align: center; cursor: pointer; box-shadow: 0 4px 0 var(--ink); animation: bannerIn 0.25s ease-out; }
+    .badge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .badge-card { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; border: 2px dashed #a9b5b0; color: #6c7a75; }
+    .badge-card.got { border: 2px solid var(--ink); background: #fff7df; color: var(--ink); }
+    .badge-card .ico { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; border: 2px solid currentColor; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 1.05rem; padding-top: 2px; }
+    .badge-card.got .ico { background: var(--hl); border-color: var(--ink); }
+    .badge-card .nm { font-weight: 700; font-size: 0.86rem; }
+    .badge-card .how { font-size: 0.72rem; line-height: 1.35; }
+
+    .confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+
+    @media (pointer: coarse) {
+      .num-chip { min-width: 42px; height: 42px; }
+      .dock-btn { min-height: 42px; }
+      .stage-pill { padding: 9px 12px 7px; }
+      .icon-btn { min-height: 38px; }
+    }
+    @media (max-width: 900px) {
+      .header-bar { padding: 6px 10px 0; gap: 4px 8px; }
+      .brand { font-size: 1.15rem; }
+      .stage-nav { order: 3; width: 100%; }
+      .mobile-only-btn { display: inline-flex; }
+      .main-workspace { grid-template-columns: 1fr; }
+      .notebook-sidebar { display: none; }
+      .notebook-sidebar.mobile-open { display: flex; position: absolute; inset: 0; z-index: 45; border-left: none; }
+      .canvas-section { padding: 8px; }
+      .canvas-hud { flex-direction: column; align-items: stretch; gap: 6px; }
+      .hud-right-group { order: -1; width: 100%; justify-content: space-between; }
+      .equation-hud { font-size: 1.5rem; padding: 4px 14px 2px; gap: 8px; flex: 1; justify-content: center; }
+      .sign-badge { width: 30px; height: 30px; font-size: 1.2rem; }
+      .goal-guide-card { max-width: 100%; padding: 7px 10px 8px 12px; }
+      .goal-title { font-size: 0.88rem; }
+      .goal-sub { font-size: 0.76rem; }
+      .clear-banner { padding: 8px 12px; gap: 8px; flex-wrap: wrap; justify-content: center; width: 96%; }
+      .floating-dock { padding: 8px 6px 10px; gap: 8px 4px; border-radius: 12px; }
+      .dock-section { border-right: none; padding: 0 3px; justify-content: center; flex-wrap: wrap; }
+      .dock-btn { padding: 6px 9px; font-size: 0.8rem; }
+      .mini-scale-card { padding: 5px 6px; }
+      .split-control-bar { padding: 6px 8px 8px; gap: 6px; }
+    }
+    @media (max-width: 520px) {
+      .brand, .stat-chip.streak { display: none; }
+      .header-stats { width: 100%; }
+    }
+    @media (max-width: 420px) {
+      .header-stats { gap: 6px; }
+      .icon-btn { padding: 0 8px; }
+      .badge-grid { grid-template-columns: 1fr; }
+    }
+
+    @keyframes itemDrop { 0% { transform: translateY(-22px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+    @keyframes floatBalloon { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    @keyframes poofAnim { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
+    @keyframes bannerIn { 0% { transform: translateX(-50%) translateY(-8px); opacity: 0; } 100% { transform: translateX(-50%) translateY(0); opacity: 1; } }
+    @keyframes signPop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
     @keyframes flyAway {
       0%, 28% { transform: translate(0, 0) rotate(0); opacity: 1; }
       40% { transform: translate(0, -10px) rotate(-4deg); opacity: 1; }
@@ -222,129 +288,6 @@
       100% { transform: translate(26px, -330px) rotate(9deg); opacity: 0; }
     }
     @keyframes partnerIn { 0% { opacity: 0; margin-top: -14px; } 100% { opacity: 1; margin-top: 0; } }
-    .poof-effect.zero { animation-duration: 1.15s; color: #b91c1c; bottom: auto; top: 100%; margin-top: 30px; }
-    .poof-effect { position: absolute; bottom: 25px; z-index: 20; background: radial-gradient(circle, #ffffff 20%, #fde047 60%, transparent 100%); padding: 8px 14px; border-radius: 30px; font-weight: 900; color: #dc2626; font-size: 0.95rem; animation: poofAnim 0.55s ease-out forwards; pointer-events: none; white-space: nowrap; }
-
-    /* 나눠 담기 */
-    .multi-scales-workspace { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; position: absolute; inset: 0; animation: fadeIn 0.3s ease; overflow-y: auto; padding: 4px; gap: 8px; }
-    .mini-scales-container { margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap; }
-    .mini-scale-card { background: rgba(255,255,255,0.95); border: 2px dashed #cbd5e1; border-radius: 16px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; transition: all 0.25s; position: relative; }
-    .mini-scale-card.source-card { border: 2px solid #3b82f6; background: #eff6ff; }
-    .mini-scale-card.equal-ready { border: 3px solid #10b981; background: #ecfdf5; box-shadow: 0 8px 20px rgba(16,185,129,0.18); }
-    .mini-badge { font-size: 0.68rem; font-weight: 900; padding: 3px 8px; border-radius: 8px; background: #64748b; color: white; text-align: center; }
-    .source-card .mini-badge { background: #2563eb; }
-    .equal-ready .mini-badge { background: #059669; }
-    .mini-eq { font-weight: 900; font-size: 0.88rem; margin-top: 3px; }
-    .split-control-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; background: white; padding: 7px 14px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; flex-shrink: 0; margin-bottom: auto; position: sticky; bottom: 0; z-index: 5; }
-    .split-control-bar .lbl { font-size: 0.74rem; font-weight: 800; color: #475569; }
-
-    /* 3. 하단 독 */
-    .floating-dock {
-      background: rgba(15,23,42,0.96); padding: 8px 14px; border-radius: 18px; color: white;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.15);
-      display: flex; align-items: center; gap: 8px; z-index: 15;
-      flex-wrap: wrap; justify-content: center; flex-shrink: 0; width: 100%; max-width: 980px;
-    }
-    .dock-section { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border-right: 1px solid #334155; border-radius: 8px; transition: 0.2s; }
-    .dock-section:last-child { border-right: none; padding-right: 0; }
-    .dock-section.needs-select { background: rgba(250,204,21,0.12); outline: 1.5px dashed #facc15; }
-    .dock-label { font-size: 0.72rem; color: #94a3b8; font-weight: 700; margin-right: 2px; white-space: nowrap; }
-    .needs-select .dock-label { color: #fde047; }
-
-    .dock-btn { min-height: 36px; padding: 7px 11px; border: none; border-radius: 9px; font-weight: 800; font-size: 0.8rem; cursor: pointer; transition: 0.12s; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-    .dock-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-    .dock-btn.locked-action { opacity: 0.55; filter: grayscale(0.3); }
-    .dock-btn.pulse-highlight { outline: 3px solid #fde047; animation: pulse 1.2s infinite; }
-    .d-pos { background: #3b82f6; color: white; }
-    .d-neg { background: #dc2626; color: white; }
-    .d-xpos { background: #facc15; color: #0f172a; }
-    .d-xneg { background: #e11d48; color: white; }
-    .d-div { background: #7c3aed; color: white; }
-    .d-green { background: #059669; color: white; }
-    .d-util { background: #334155; color: #e2e8f0; }
-    .d-light { background: #e2e8f0; color: #0f172a; }
-
-    .num-chip { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #cbd5e1; font-weight: 800; font-size: 0.82rem; cursor: pointer; transition: 0.12s; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
-    .num-chip.active { background: #38bdf8; color: #0f172a; border-color: #bae6fd; transform: scale(1.06); box-shadow: 0 0 8px rgba(56,189,248,0.5); }
-    .num-chip:disabled { opacity: 0.4; cursor: not-allowed; }
-
-    /* 풀이 노트 */
-    .notebook-sidebar { background: #ffffff; border-left: 2px solid #e2e8f0; display: flex; flex-direction: column; height: 100%; overflow: hidden; min-height: 0; }
-    .notebook-header { padding: 10px 14px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; font-weight: 900; font-size: 0.9rem; color: #334155; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .notebook-body { flex: 1; padding: 12px; overflow-y: auto; background-image: linear-gradient(#f1f5f9 1px, transparent 1px); background-size: 100% 30px; display: flex; flex-direction: column; gap: 7px; }
-    .log-step { background: rgba(255,255,255,0.92); border: 1px solid #e2e8f0; border-left: 4px solid #3b82f6; border-radius: 8px; padding: 7px 10px; animation: fadeIn 0.25s ease; }
-    .log-step.first { border-left-color: #64748b; }
-    .log-step.final { border-left-color: #16a34a; background: #f0fdf4; }
-    .log-action { font-size: 0.72rem; color: #64748b; font-weight: 700; margin-bottom: 2px; }
-    .log-eq { font-size: 1rem; font-weight: 900; color: #0f172a; }
-    .log-note { font-size: 0.72rem; color: #6d28d9; font-weight: 700; margin-top: 3px; line-height: 1.35; }
-    .notebook-footer { padding: 10px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 0.74rem; color: #64748b; line-height: 1.4; }
-    .mini-btn { background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; padding: 5px 9px; font-size: 0.72rem; font-weight: 800; cursor: pointer; white-space: nowrap; }
-
-    /* 모달 */
-    .modal-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,0.65); z-index: 50; display: flex; justify-content: center; align-items: center; padding: 16px; }
-    .modal-card { background: white; border-radius: 20px; width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); animation: popIn 0.25s ease; }
-    .modal-card h3 { margin: 0 0 10px 0; font-size: 1.1rem; color: #0f172a; }
-    .modal-card p, .modal-card li { font-size: 0.84rem; color: #334155; line-height: 1.5; }
-    .modal-card ul { margin: 6px 0 12px; padding-left: 18px; }
-    .custom-input-row { display: flex; align-items: center; justify-content: center; gap: 6px; background: #f1f5f9; padding: 12px; border-radius: 12px; margin-bottom: 10px; font-weight: 900; font-size: 1.1rem; flex-wrap: wrap; }
-    .custom-input-row input { width: 54px; height: 40px; text-align: center; font-weight: 900; font-size: 1rem; border: 2px solid #cbd5e1; border-radius: 8px; font-family: inherit; }
-    .preview-row { text-align: center; font-weight: 900; font-size: 1.3rem; padding: 10px; border-radius: 12px; background: #ecfdf5; color: #065f46; border: 2px solid #a7f3d0; margin-bottom: 10px; }
-    .preview-row.bad { background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.86rem; }
-    .link-box { width: 100%; font-size: 0.75rem; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; margin-top: 8px; font-family: inherit; color: #334155; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-
-    .confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
-
-    /* 터치 기기: 누르는 영역을 넉넉하게 */
-    @media (pointer: coarse) {
-      .num-chip { min-width: 40px; height: 40px; }
-      .dock-btn { min-height: 40px; }
-      .stage-pill { padding: 9px 12px; }
-      .icon-btn { min-height: 38px; }
-    }
-
-    /* 좁은 화면 (휴대폰·세로 태블릿) */
-    @media (max-width: 900px) {
-      #root { padding: 0; }
-      .game-window { border-radius: 0; max-height: none; height: 100%; }
-      .header-bar { padding: 6px 10px; gap: 6px; }
-      .brand { font-size: 0.92rem; }
-      .stage-nav { order: 3; width: 100%; }
-      .mobile-only-btn { display: flex; }
-      .main-workspace { grid-template-columns: 1fr; }
-      .notebook-sidebar { display: none; }
-      .notebook-sidebar.mobile-open { display: flex; position: absolute; inset: 0; z-index: 45; border-left: none; }
-      .canvas-section { padding: 8px 8px; }
-      .canvas-hud { flex-direction: column; align-items: stretch; gap: 6px; }
-      .hud-right-group { order: -1; width: 100%; justify-content: space-between; }
-      .equation-hud { font-size: 1.25rem; padding: 4px 14px; gap: 8px; flex: 1; justify-content: center; }
-      .sign-badge { width: 28px; height: 28px; font-size: 1rem; }
-      .moves-hud { padding: 4px 10px; }
-      .goal-guide-card { max-width: 100%; padding: 7px 10px; border-radius: 10px; }
-      .goal-title { font-size: 0.8rem; }
-      .goal-sub { font-size: 0.72rem; }
-      .clear-banner { padding: 8px 12px; gap: 8px; flex-wrap: wrap; justify-content: center; width: 96%; }
-      .floating-dock { padding: 6px 6px; gap: 4px; border-radius: 14px; }
-      .mini-scale-card { padding: 5px 6px; }
-      .split-control-bar { padding: 6px 8px; gap: 6px; }
-      .dock-section { border-right: none; padding: 2px 3px; justify-content: center; flex-wrap: wrap; }
-      .dock-btn { padding: 6px 9px; font-size: 0.76rem; }
-    }
-    @media (max-width: 420px) {
-      .brand span.long, .icon-btn span.long { display: none; }
-      .header-stats { gap: 4px; }
-      .icon-btn { padding: 0 8px; }
-    }
-
-    @keyframes itemDrop { 0% { transform: translateY(-25px) scale(0.5); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
-    @keyframes floatBalloon { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
-    @keyframes poofAnim { 0% { transform: scale(0.4); opacity: 1; } 100% { transform: scale(1.5) translateY(-20px); opacity: 0; } }
-    @keyframes popIn { 0% { transform: translateX(-50%) scale(0.7); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
-    .modal-card { animation-name: modalIn; }
-    @keyframes modalIn { 0% { transform: scale(0.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-    @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
-    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
@@ -373,8 +316,9 @@
     const cmp = (l, r, s) => { const a = weightOf(l, s), b = weightOf(r, s); return a === b ? '=' : (a > b ? '>' : '<'); };
 
     function fmt(p, gift) {
-      const sym = gift ? '🎁' : 'x', parts = [];
-      if (p.x !== 0) parts.push(p.x === 1 ? sym : (p.x === -1 ? '−' + sym : sgn(p.x) + sym));
+      const parts = [], n = Math.abs(p.x);
+      // 튜토리얼의 선물 상자는 글자로 "상자", 방정식에서는 x
+      if (p.x !== 0) parts.push(gift ? (p.x < 0 ? '−' : '') + (n === 1 ? '상자' : '상자 ' + n + '개') : (p.x === 1 ? 'x' : (p.x === -1 ? '−x' : sgn(p.x) + 'x')));
       if (p.num !== 0) parts.push(parts.length ? (p.num > 0 ? '+ ' : '− ') + Math.abs(p.num) : sgn(p.num));
       return parts.length ? parts.join(' ') : '0';
     }
@@ -494,45 +438,45 @@
       },
       {
         title: '미션 4/5: 등식의 성질 3 (양변에 같은 수 곱하기)',
-        inst: '[🎁 상자 1개 = 추 2개]로 수평이에요. 양쪽을 똑같이 3배로 늘려 [ 3🎁 = 6 ] 을 만들어 보세요!',
-        sub: '[① 대상]과 [② 개수](= 몇 배)를 고른 뒤 [✖️ 배로 늘리기] 버튼을 누르세요.',
+        inst: '[상자 1개 = 추 2개]로 수평이에요. 양쪽을 똑같이 3배로 늘려 [ 상자 3개 = 6 ] 을 만들어 보세요!',
+        sub: '[① 대상]과 [② 개수](= 몇 배)를 고른 뒤 [배로 늘리기] 버튼을 누르세요.',
         l: { x: 1, num: 0 }, r: { x: 0, num: 2 }, secret: 2, gift: true, mul: true,
         check: (l, r) => l.x === 3 && l.num === 0 && r.x === 0 && r.num === 6,
         coach: (l, r, bal) => !bal ? '한쪽만 늘리면 저울이 기울어져요! 양쪽을 똑같이 3배 해야 해요. [↩ 되돌리기]'
-          : ((l.x !== 1 || r.num !== 2) ? '수평이긴 하지만 목표는 [ 3🎁 = 6 ] 이에요. [↩ 되돌리기] 후 정확히 3배를 해 보세요.' : null),
+          : ((l.x !== 1 || r.num !== 2) ? '수평이긴 하지만 목표는 [ 상자 3개 = 6 ] 이에요. [↩ 되돌리기] 후 정확히 3배를 해 보세요.' : null),
         clear: '좋아요! 양변에 같은 수를 곱해도 등식은 성립합니다. (등식의 성질 3)'
       },
       {
         title: '미션 5/5: 등식의 성질 4 (양변을 같은 수로 나누기)',
-        inst: '왼쪽엔 [🎁 상자 2개], 오른쪽엔 [추 6개]가 있어요. 수평을 유지하면서 상자 1개의 무게를 알아내려면?',
-        sub: '[⚖️ 빈 저울 가져오기]를 눌러 저울 2대에 똑같이 나누어 담아 보세요!',
+        inst: '왼쪽엔 [상자 2개], 오른쪽엔 [추 6개]가 있어요. 수평을 유지하면서 상자 1개의 무게를 알아내려면?',
+        sub: '[빈 저울 가져오기]를 눌러 저울 2대에 똑같이 나누어 담아 보세요!',
         l: { x: 2, num: 0 }, r: { x: 0, num: 6 }, secret: 3, gift: true, split: true,
         check: (l, r) => l.x === 1 && l.num === 0 && r.x === 0 && r.num === 3,
-        coach: (l, r, bal) => !bal ? '한쪽에서만 빼면 저울이 기울어져요! [↩ 되돌리기]를 누른 뒤 [⚖️ 빈 저울 가져오기]로 똑같이 나누어 담아 보세요.'
-          : ((l.x !== 2 || r.num !== 6) ? '상자가 2개, 추가 6개인 처음 상태에서 나누어 담아야 해요. [🔄 리셋]을 눌러 보세요.' : null),
-        clear: '🎓 유레카! 양변을 같은 수로 나누어도 등식은 성립합니다. (등식의 성질 4) 이제 방정식을 풀러 가요!'
+        coach: (l, r, bal) => !bal ? '한쪽에서만 빼면 저울이 기울어져요! [↩ 되돌리기]를 누른 뒤 [빈 저울 가져오기]로 똑같이 나누어 담아 보세요.'
+          : ((l.x !== 2 || r.num !== 6) ? '상자가 2개, 추가 6개인 처음 상태에서 나누어 담아야 해요. [리셋]을 눌러 보세요.' : null),
+        clear: '유레카! 양변을 같은 수로 나누어도 등식은 성립합니다. (등식의 성질 4) 이제 방정식을 풀러 가요!'
       }
     ];
 
     const BADGES = [
-      { id: 'tutor', icon: '🎓', name: '등식 박사', how: '등식의 성질 미션 5개를 모두 완료' },
-      { id: 'equal', icon: '⚖️', name: '등호 달인', how: '등호 놀이를 5문제 해결' },
-      { id: 'first', icon: '🌱', name: '첫 정답', how: '방정식 문제를 처음으로 해결' },
-      { id: 'solo', icon: '🧭', name: '홀로서기', how: '안내가 없는 "스스로 풀기" 문제를 힌트 없이 해결' },
-      { id: 'streak5', icon: '🔥', name: '5연속 완벽', how: '힌트 없이 ★3으로 5문제 연속 해결' },
-      { id: 'streak10', icon: '☄️', name: '10연속 완벽', how: '힌트 없이 ★3으로 10문제 연속 해결' },
-      { id: 'all', icon: '🗺️', name: '탐험가', how: 'Stage 1~3과 도전 1~3을 각각 1문제 이상 해결' },
-      { id: 'neg', icon: '🎈', name: '음수 정복', how: '도전 3(음수 해)을 3문제 해결' },
-      { id: 'star50', icon: '🌟', name: '별 수집가', how: '별 50개 모으기' },
-      { id: 'maker', icon: '✏️', name: '출제왕', how: '직접 만든 문제를 풀고 도전장 보내기' },
-      { id: 'challenger', icon: '📨', name: '도전자', how: '친구가 보낸 도전장 문제 해결' },
-      { id: 'beat', icon: '🏆', name: '기록 달성', how: '도전장을 보낸 친구만큼(또는 더 적게) 기울이고 해결' }
+      { id: 'tutor', icon: '박', name: '등식 박사', how: '등식의 성질 미션 5개를 모두 완료' },
+      { id: 'equal', icon: '=', name: '등호 달인', how: '등호 놀이를 5문제 해결' },
+      { id: 'first', icon: '첫', name: '첫 정답', how: '방정식 문제를 처음으로 해결' },
+      { id: 'solo', icon: '홀', name: '홀로서기', how: '안내가 없는 "스스로 풀기" 문제를 힌트 없이 해결' },
+      { id: 'streak5', icon: '5', name: '5연속 완벽', how: '힌트 없이 ★3으로 5문제 연속 해결' },
+      { id: 'streak10', icon: '10', name: '10연속 완벽', how: '힌트 없이 ★3으로 10문제 연속 해결' },
+      { id: 'all', icon: '탐', name: '탐험가', how: 'Stage 1~3과 도전 1~3을 각각 1문제 이상 해결' },
+      { id: 'neg', icon: '−', name: '음수 정복', how: '도전 3(음수 해)을 3문제 해결' },
+      { id: 'star50', icon: '★', name: '별 수집가', how: '별 50개 모으기' },
+      { id: 'maker', icon: '출', name: '출제왕', how: '직접 만든 문제를 풀고 도전장 보내기' },
+      { id: 'challenger', icon: '도', name: '도전자', how: '친구가 보낸 도전장 문제 해결' },
+      { id: 'beat', icon: '기', name: '기록 달성', how: '도전장을 보낸 친구만큼(또는 더 적게) 기울이고 해결' }
     ];
 
     const EQ = -1;   // 등호 놀이 스테이지 번호
     const STAGES = [
-      { id: EQ, name: '⚖️ 등호 놀이' },
-      { id: 0, name: '🌟 등식의 성질', tutorial: true },
+      { id: EQ, name: '등호 놀이' },
+      { id: 0, name: '등식의 성질', tutorial: true },
       { id: 1, name: 'Stage 1: 덧셈' },
       { id: 2, name: 'Stage 2: 곱셈' },
       { id: 3, name: 'Stage 3: 2단계' },
@@ -636,7 +580,7 @@
         init: { l: { ...l }, r: { ...r } },
         left: { ...l }, right: { ...r },
         moves: 0, lastKey: null, tilts: 0,   // tilts: 수평이던 저울을 기울인 횟수 (되돌려도 남는다)
-        log: [{ action: step ? step.title : (prob.challenge ? `📨 ${prob.challenge.by}의 도전장` : (custom ? '✏️ 직접 만든 방정식' : '처음 주어진 방정식')), eq: eqText(l, r, secret, step && step.gift) }],
+        log: [{ action: step ? step.title : (prob.challenge ? `${prob.challenge.by}의 도전장` : (custom ? '직접 만든 방정식' : '처음 주어진 방정식')), eq: eqText(l, r, secret, step && step.gift) }],
         multi: null, past: [],
         best: 0, counted: false,         // 이 문제에서 이미 받은 별 / 콤보 반영 여부
         autoHelp: autoHelp == null ? 2 : autoHelp,   // 이 문제를 시작할 때 정해진 도움 단계 (2 자세히 · 1 목표만 · 0 스스로)
@@ -649,7 +593,7 @@
     function newEqGame(prev) {
       const eq = { ...makeEqProblem(prev), guess: 0, held: true, misses: 0, done: false, result: null };
       const base = newGame(EQ, 0, { l: { x: 0, num: eqSum(eq, 'left') }, r: { x: 0, num: eqSum(eq, 'right') }, secret: 1 }, false, 2);
-      return { ...base, eq, log: [{ action: '⚖️ 등호 놀이', eq: `${eqExpr(eq, 'left')} ? ${eqExpr(eq, 'right')}` }] };
+      return { ...base, eq, log: [{ action: '등호 놀이', eq: `${eqExpr(eq, 'left')} ? ${eqExpr(eq, 'right')}` }] };
     }
     const snapshot = g => ({ left: g.left, right: g.right, moves: g.moves, lastKey: g.lastKey, log: g.log, multi: g.multi });
 
@@ -663,14 +607,14 @@
         const opened = cleared && plate.x === 1 && plate.num === 0;
         for (let i = 0; i < Math.abs(plate.x); i++) {
           if (opened) {
-            items.push(html`<div key=${side + '-open'} class="item box-x opened">${gift ? '🎁' : '📦 x'} = ${sgn(secret)}</div>`);
+            items.push(html`<div key=${side + '-open'} class="item box-x opened">${gift ? '상자' : 'x'} = ${sgn(secret)}</div>`);
           } else {
             const pos = plate.x > 0;
             const k = i - (Math.abs(plate.x) - (fly[side + 'X'] || 0));      // 0 이상이면 지금 날아가는 중
             items.push(html`<button key=${side + '-x-' + i} class=${'item ' + (gift ? 'box-gift' : (pos ? 'box-x' : 'box-neg-x')) + (k >= 0 ? ' fly' : '')}
               style=${k >= 0 ? { animationDelay: k * 70 + 'ms' } : null}
               aria-label=${(side === 'left' ? '왼쪽' : '오른쪽') + ' 접시의 ' + (pos ? '' : '마이너스 ') + '상자'}
-              onClick=${() => onItem && onItem(side, 'x')}>${gift ? '🎁' : (pos ? 'x' : '−x')}${k >= 0 && html`<span class=${'partner ' + (pos ? 'box-neg-x up' : 'box-x down')}>${pos ? '−x' : 'x'}</span>`}</button>`);
+              onClick=${() => onItem && onItem(side, 'x')}>${gift ? '' : (pos ? 'x' : '−x')}${k >= 0 && html`<span class=${'partner ' + (pos ? 'box-neg-x up' : 'box-x down')}>${pos ? '−x' : 'x'}</span>`}</button>`);
           }
         }
         for (let i = 0; i < Math.abs(plate.num); i++) {
@@ -686,15 +630,22 @@
         for (let i = 0; i < (temp[side + 'X'] || 0); i++) items.push(html`<div key=${side + '-txb-' + i} class="item box-neg-x temp">−x</div>`);
         return items;
       };
+      // 물건이 올라가거나 내려가면 접시가 살짝 출렁인다 → "방금 내 조작이 여기에 반영됐다"
+      const refL = useRef(null), refR = useRef(null), first = useRef(true);
+      const bob = el => { try { if (el && el.animate && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) el.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(5px)' }, { transform: 'translateY(0)' }], { duration: 240, easing: 'ease-out' }); } catch (e) {} };
+      useEffect(() => { if (!first.current) bob(refL.current); }, [left.x, left.num]);
+      useEffect(() => { if (!first.current) bob(refR.current); first.current = false; }, [right.x, right.num]);
       const count = side => { const p = side === 'left' ? left : right; return Math.abs(p.x) + Math.abs(p.num) + (temp[side] || 0) + (temp[side + 'X'] || 0); };
       const plate = (p, side) => html`
         <div class=${'plate-wrapper ' + side} style=${{ transform: `rotate(${-tilt}deg)` }}>
-          ${((fly[side] || 0) + (fly[side + 'X'] || 0)) > 0 && html`<div class="poof-effect zero">🎈 ${fly[side] ? '+1 과 −1' : '+x 와 −x'} 이 만나 0!</div>`}
-          <div class=${'items-box' + (count(side) > 12 ? ' compact' : '')}>${renderItems(p, side)}</div>
-          <div class="plate"></div>
+          ${((fly[side] || 0) + (fly[side + 'X'] || 0)) > 0 && html`<div class="poof-effect zero">${fly[side] ? '+1 과 −1' : '+x 와 −x'} 이 만나 0!</div>`}
+          <div class="plate-load" ref=${side === 'left' ? refL : refR}>
+            <div class=${'items-box' + (count(side) > 12 ? ' compact' : '')}>${renderItems(p, side)}</div>
+            <div class="plate"></div>
+          </div>
           <div class="plate-pillar"></div>
           ${roleTags && roleTags[side] && scale >= 0.7 && html`<div class=${'plate-role-tag ' + (roleTags[side] === 'x' ? 'tag-x-goal' : 'tag-num-goal')}>
-            ${roleTags[side] === 'x' ? `🎯 목표: ${gift ? '🎁 상자' : '📦 x'} 1개만 남기기` : '🔢 목표: 숫자만 남기기'}</div>`}
+            ${roleTags[side] === 'x' ? `목표: ${gift ? '상자' : 'x'} 1개만 남기기` : '목표: 숫자만 남기기'}</div>`}
         </div>`;
       return html`
         <div class="scale-sizer" style=${{ width: BASE_W * scale + 'px', height: (BASE_H - crop) * scale + 'px' }}>
@@ -702,7 +653,7 @@
             <div class="scale-beam" style=${{ transform: `rotate(${tilt}deg)` }}>
               <div class="scale-pointer"></div>
               <div class="scale-center-cap"></div>
-              ${held && html`<div class="hold-tag">✋ 저울을 잡고 있어요</div>`}
+              ${held && html`<div class="hold-tag">저울을 잡고 있어요</div>`}
               ${plate(left, 'left')}
               ${plate(right, 'right')}
             </div>
@@ -843,7 +794,7 @@
       }, [store.stars, store.streak, store.solved, store.tut]);
       useEffect(() => { if (!badgeToast) return; const t = setTimeout(() => setBadgeToast(null), 4500); return () => clearTimeout(t); }, [badgeToast]);
       // 도전장을 열었을 때 한 번 알려 준다
-      useEffect(() => { if (g.challenge) say(`📨 ${g.challenge.by}의 도전장! 저울을 ${g.challenge.t === 0 ? '한 번도 기울이지 않고' : g.challenge.t + '번만 기울이고'} 풀었대요. 나도 할 수 있을까요?`, 'info'); }, [g.pid]);
+      useEffect(() => { if (g.challenge) say(`${g.challenge.by}의 도전장! 저울을 ${g.challenge.t === 0 ? '한 번도 기울이지 않고' : g.challenge.t + '번만 기울이고'} 풀었대요. 나도 할 수 있을까요?`, 'info'); }, [g.pid]);
 
       /* ── 클리어 처리: 별·콤보는 문제당 한 번만 ── */
       useEffect(() => {
@@ -885,7 +836,7 @@
         if (Math.abs(nextL[type]) > LIMIT[type] || Math.abs(nextR[type]) > LIMIT[type])
           return fail(`접시가 꽉 찼어요! ${type === 'x' ? '상자는' : '추와 풍선은'} 한 접시에 ${LIMIT[type]}개까지만 올릴 수 있어요.`);
         if (hasBoxes && nextL.x === 0 && nextR.x === 0)
-          return fail(`앗! 주인공인 ${gift ? '🎁 상자' : '📦 x 상자'}까지 전부 없애면 무게를 구할 수 없어요!`);
+          return fail(`앗! 주인공인 ${gift ? '상자' : 'x 상자'}까지 전부 없애면 무게를 구할 수 없어요!`);
 
         const key = `${side}-${type}-${dir > 0 ? 'pos' : 'neg'}`;
         const sideLabel = side === 'both' ? '양변에' : (side === 'left' ? '좌변에만' : '우변에만');
@@ -898,8 +849,8 @@
         let note = null;
         if (side === 'both' && hasBoxes && !step && g.stage >= 4) {      // 이항 설명은 도전 스테이지에서만
           const term = v => type === 'x' ? ((v < 0 ? '−' : '+') + (Math.abs(v) === 1 ? '' : Math.abs(v)) + 'x') : signed(v);
-          if (left[type] !== 0 && nextL[type] === 0 && left[type] === -amount) note = `💡 이항과 같아요: 좌변의 ${term(left[type])} → 우변에서는 ${term(amount)}`;
-          else if (right[type] !== 0 && nextR[type] === 0 && right[type] === -amount) note = `💡 이항과 같아요: 우변의 ${term(right[type])} → 좌변에서는 ${term(amount)}`;
+          if (left[type] !== 0 && nextL[type] === 0 && left[type] === -amount) note = `이항과 같아요: 좌변의 ${term(left[type])} → 우변에서는 ${term(amount)}`;
+          else if (right[type] !== 0 && nextR[type] === 0 && right[type] === -amount) note = `이항과 같아요: 우변의 ${term(right[type])} → 좌변에서는 ${term(amount)}`;
         }
         const fields = {
           left: nextL, right: nextR,
@@ -984,7 +935,7 @@
       const eqRelease = () => {       // 저울 놓기
         if (!isEq || g.eq.done || g.eq.kind !== 'fill') return;
         const { a, b, sign } = eqNums(g.eq);
-        const line = { action: '✋ 저울 놓기', eq: `${eqExpr(g.eq, 'left', true)} ${sign} ${eqExpr(g.eq, 'right', true)}` };
+        const line = { action: '저울 놓기', eq: `${eqExpr(g.eq, 'left', true)} ${sign} ${eqExpr(g.eq, 'right', true)}` };
         if (sign === '=') patchEq({ held: false, done: true, result: sign }, line);
         else { SoundFX.error(); patchEq({ held: false, misses: g.eq.misses + 1, result: sign }, line); }
       };
@@ -1057,39 +1008,39 @@
       /* ── 안내 카드 ── */
       const fullGuide = (() => {
         if (isEq) {
-          if (g.eq.done) return { kind: g.eq.kind === 'predict' && g.eq.picked !== eqNow.sign ? 'warn' : '', badge: '⚖️ 등호 놀이', title: eqClearText, sub: eqWhy };
-          if (g.eq.kind === 'predict') return { kind: 'tutorial', badge: '⚖️ 등호 놀이 · 수평일까?', title: '손을 놓으면 저울이 어떻게 될까요?', sub: '양쪽 추를 세어 보고 아래에서 골라 보세요.' };
-          if (g.eq.result) return { kind: 'warn', badge: '⚖️ 등호 놀이 · 수평 만들기', title: `${g.eq.result === '>' ? '왼쪽' : '오른쪽'}이 더 무거워요. □ 를 고쳐 보세요.`, sub: `지금은 왼쪽 ${eqNow.a}, 오른쪽 ${eqNow.b}` };
-          return { kind: 'tutorial', badge: '⚖️ 등호 놀이 · 수평 만들기', title: '□ 에 추를 몇 개 올리면 수평이 될까요?', sub: '아래에서 −, + 로 정하고 [✋ 저울 놓기]를 누르세요.' };
+          if (g.eq.done) return { kind: g.eq.kind === 'predict' && g.eq.picked !== eqNow.sign ? 'warn' : '', badge: '등호 놀이', title: eqClearText, sub: eqWhy };
+          if (g.eq.kind === 'predict') return { kind: 'tutorial', badge: '등호 놀이 · 수평일까?', title: '손을 놓으면 저울이 어떻게 될까요?', sub: '양쪽 추를 세어 보고 아래에서 골라 보세요.' };
+          if (g.eq.result) return { kind: 'warn', badge: '등호 놀이 · 수평 만들기', title: `${g.eq.result === '>' ? '왼쪽' : '오른쪽'}이 더 무거워요. □ 를 고쳐 보세요.`, sub: `지금은 왼쪽 ${eqNow.a}, 오른쪽 ${eqNow.b}` };
+          return { kind: 'tutorial', badge: '등호 놀이 · 수평 만들기', title: '□ 에 추를 몇 개 올리면 수평이 될까요?', sub: '아래에서 −, + 로 정하고 [저울 놓기]를 누르세요.' };
         }
         if (multi) {
           const n = scales.length;
-          if (splitReady) return { kind: 'split', badge: `✨ 저울 ${n}대에 똑같이 나누기 성공!`, title: `모든 저울이 똑같이 [ ${fmt(scales[0].left, gift)} = ${fmt(scales[0].right, gift)} ] 로 수평이에요!`, sub: '아래의 [✨ 똑같이 나눴어요!] 버튼을 눌러 저울 1대만 남기세요.' };
-          if (!splitPossible) return { kind: 'warn', badge: `🤔 ${n}대로는 똑같이 나눌 수 없어요`, title: `지금 가진 상자와 추는 저울 ${n}대에 똑같이 나누어지지 않아요.`, sub: '[➕ 빈 저울 더 가져오기]로 대수를 바꾸거나, [✖ 나누기 취소] 후 먼저 다른 것을 정리해 보세요.' };
-          return { kind: 'split', badge: `⚖️ 빈 저울에 나누어 담기 (지금 ${n}대)`, title: `1번 저울의 물건을 옮겨서 저울 ${n}대가 모두 똑같아지게 만들어 보세요!`, sub: '아래 [옮기기] 버튼을 누르거나 저울 위 물건을 직접 눌러도 돼요. 잘못 옮겼으면 [↩ 되돌리기].' };
+          if (splitReady) return { kind: 'split', badge: `저울 ${n}대에 똑같이 나누기 성공!`, title: `모든 저울이 똑같이 [ ${fmt(scales[0].left, gift)} = ${fmt(scales[0].right, gift)} ] 로 수평이에요!`, sub: '아래의 [똑같이 나눴어요!] 버튼을 눌러 저울 1대만 남기세요.' };
+          if (!splitPossible) return { kind: 'warn', badge: `${n}대로는 똑같이 나눌 수 없어요`, title: `지금 가진 상자와 추는 저울 ${n}대에 똑같이 나누어지지 않아요.`, sub: '[빈 저울 더 가져오기]로 대수를 바꾸거나, [나누기 취소] 후 먼저 다른 것을 정리해 보세요.' };
+          return { kind: 'split', badge: `빈 저울에 나누어 담기 (지금 ${n}대)`, title: `1번 저울의 물건을 옮겨서 저울 ${n}대가 모두 똑같아지게 만들어 보세요!`, sub: '아래 [옮기기] 버튼을 누르거나 저울 위 물건을 직접 눌러도 돼요. 잘못 옮겼으면 [↩ 되돌리기].' };
         }
         if (step) {
-          if (cleared) return { kind: 'tutorial', badge: `🌟 ${step.title}`, title: step.clear, sub: '[다음] 버튼을 눌러 계속하세요.' };
+          if (cleared) return { kind: 'tutorial', badge: `${step.title}`, title: step.clear, sub: '[다음] 버튼을 눌러 계속하세요.' };
           const c = step.coach && step.coach(left, right, balanced);
-          if (c) return { kind: 'warn', badge: '🚨 잠깐! 목표와 달라졌어요', title: c, sub: step.inst };
-          return { kind: 'tutorial', badge: `🌟 등식의 성질 연습 (${g.tutIdx + 1}/${TUTORIAL.length})`, title: step.inst, sub: step.sub };
+          if (c) return { kind: 'warn', badge: '잠깐! 목표와 달라졌어요', title: c, sub: step.inst };
+          return { kind: 'tutorial', badge: `등식의 성질 연습 (${g.tutIdx + 1}/${TUTORIAL.length})`, title: step.inst, sub: step.sub };
         }
-        if (awaiting) return { kind: 'tutorial', badge: '🔐 상자 열기', title: 'x 상자만 남았어요! 상자 안은 얼마일까요?', sub: '위에서 −, + 로 맞추고 [🔓 열기]를 누르세요.' };
-        if (!balanced) return { kind: 'warn', badge: '🚨 저울이 기울었어요!', title: '양쪽이 달라져서 = 가 깨졌어요.', sub: '반대쪽에도 똑같이 하거나 [↩ 되돌리기]를 누르세요.' };
-        if (cleared) return { kind: '', badge: '🎉 성공!', title: `x = ${sgn(secret)} 을 찾았어요!`, sub: '양쪽에 똑같이 했더니 x 를 알 수 있었어요.' };
-        if (left.x !== 0 && right.x !== 0) return { kind: '', badge: '🎯 목표: x 상자를 한쪽으로', title: 'x 상자가 양쪽에 있어요. 한쪽으로 모아 보세요.', sub: '양쪽에서 📦 x 를 똑같이 빼 보세요.' };
+        if (awaiting) return { kind: 'tutorial', badge: '상자 열기', title: 'x 상자만 남았어요! 상자 안은 얼마일까요?', sub: '위에서 −, + 로 맞추고 [열기]를 누르세요.' };
+        if (!balanced) return { kind: 'warn', badge: '저울이 기울었어요!', title: '양쪽이 달라져서 = 가 깨졌어요.', sub: '반대쪽에도 똑같이 하거나 [↩ 되돌리기]를 누르세요.' };
+        if (cleared) return { kind: '', badge: '성공!', title: `x = ${sgn(secret)} 을 찾았어요!`, sub: '양쪽에 똑같이 했더니 x 를 알 수 있었어요.' };
+        if (left.x !== 0 && right.x !== 0) return { kind: '', badge: '목표: x 상자를 한쪽으로', title: 'x 상자가 양쪽에 있어요. 한쪽으로 모아 보세요.', sub: '양쪽에서 x 를 똑같이 빼 보세요.' };
         const xp = left.x !== 0 ? left : right;
-        if (xp.num !== 0) return { kind: '', badge: '🎯 목표: x 상자만 남기기', title: `x 상자 옆의 ${xp.num > 0 ? '추' : '풍선'} ${Math.abs(xp.num)}개를 없애 보세요.`, sub: xp.num > 0 ? '양쪽에 풍선을 똑같이 달면 수평이 유지돼요.' : '양쪽에 추를 똑같이 올리면 수평이 유지돼요.' };
-        if (xp.x === -1) return { kind: '', badge: '🎯 목표: −x 를 x 로', title: '−x 만 남았어요. 부호를 뒤집어야 해요.', sub: '[🔁 ×(−1)] 버튼을 눌러 보세요.' };
-        if (Math.abs(xp.x) > 1) return { kind: '', badge: '🎯 목표: 상자 1개의 무게', title: `x 상자가 ${Math.abs(xp.x)}개예요. 1개는 얼마일까요?`, sub: '[⚖️ 빈 저울 가져오기]로 똑같이 나눠 담아 보세요.' };
-        return { kind: '', badge: '🎯 거의 다 왔어요', title: '한쪽에 x 상자 1개만 남겨 보세요.', sub: '[↩ 되돌리기]로 돌아갈 수 있어요.' };
+        if (xp.num !== 0) return { kind: '', badge: '목표: x 상자만 남기기', title: `x 상자 옆의 ${xp.num > 0 ? '추' : '풍선'} ${Math.abs(xp.num)}개를 없애 보세요.`, sub: xp.num > 0 ? '양쪽에 풍선을 똑같이 달면 수평이 유지돼요.' : '양쪽에 추를 똑같이 올리면 수평이 유지돼요.' };
+        if (xp.x === -1) return { kind: '', badge: '목표: −x 를 x 로', title: '−x 만 남았어요. 부호를 뒤집어야 해요.', sub: '[×(−1)] 버튼을 눌러 보세요.' };
+        if (Math.abs(xp.x) > 1) return { kind: '', badge: '목표: 상자 1개의 무게', title: `x 상자가 ${Math.abs(xp.x)}개예요. 1개는 얼마일까요?`, sub: '[빈 저울 가져오기]로 똑같이 나눠 담아 보세요.' };
+        return { kind: '', badge: '거의 다 왔어요', title: '한쪽에 x 상자 1개만 남겨 보세요.', sub: '[↩ 되돌리기]로 돌아갈 수 있어요.' };
       })();
-      // 도움 줄이기: 단계가 낮으면 방법(💡)을 감추고, 가장 낮으면 목표도 감춘다. 기울어짐 같은 '결과 알림'은 남긴다.
+      // 도움 줄이기: 단계가 낮으면 방법()을 감추고, 가장 낮으면 목표도 감춘다. 기울어짐 같은 '결과 알림'은 남긴다.
       const fading = !isEq && !step && !multi && !cleared && !awaiting;
       const canHint = fading && help < 2;
       const guide = !fading || help === 2 ? fullGuide
         : (help === 1 || fullGuide.kind === 'warn') ? { ...fullGuide, sub: null }
-        : { kind: 'solo', badge: '🧭 스스로 풀기', title: '안내 없이 풀어 보세요. 목표는 x 상자 1개만 남기기!', sub: null };
+        : { kind: 'solo', badge: '스스로 풀기', title: '안내 없이 풀어 보세요. 목표는 x 상자 1개만 남기기!', sub: null };
 
       // 접시 아래 목표 표시 (x가 더 많은 쪽이 "x만 남기기")
       const roleTags = (hasBoxes && !step && help >= 1) || (step && step.split) ? (() => {
@@ -1130,12 +1081,12 @@
         if (g.custom && !g.challenge) grantBadges(['maker']);
         try { navigator.clipboard.writeText(url).catch(() => {}); } catch (e) {}
       };
-      const challengeResult = g.challenge ? (g.tilts < g.challenge.t ? `🏆 ${g.challenge.by}보다 덜 기울였어요! (${g.tilts}회 / ${g.challenge.t}회)`
-        : (g.tilts === g.challenge.t ? `🤝 ${g.challenge.by}와 똑같이 해냈어요! (기울임 ${g.tilts}회)` : `${g.challenge.by}는 ${g.challenge.t}번만 기울였어요. [🔄 리셋]으로 다시 도전!`)) : null;
+      const challengeResult = g.challenge ? (g.tilts < g.challenge.t ? `${g.challenge.by}보다 덜 기울였어요! (${g.tilts}회 / ${g.challenge.t}회)`
+        : (g.tilts === g.challenge.t ? `${g.challenge.by}와 똑같이 해냈어요! (기울임 ${g.tilts}회)` : `${g.challenge.by}는 ${g.challenge.t}번만 기울였어요. [리셋]으로 다시 도전!`)) : null;
       const badgeCount = BADGES.filter(b => store.badges[b.id]).length;
       const copyNote = () => {
         const lines = g.log.map((it, i) => (i === 0 ? '[시작] ' : `[${i}] ${it.action}\n     `) + it.eq);
-        if (cleared && (hasBoxes || gift)) lines.push(`∴ ${gift ? '🎁' : 'x'} = ${sgn(secret)}`);
+        if (cleared && (hasBoxes || gift)) lines.push(`∴ ${gift ? '상자' : 'x'} = ${sgn(secret)}`);
         if (cleared && !step) lines.push(`검산: ${checkText}`);
         try { navigator.clipboard.writeText(lines.join('\n')).then(() => say('풀이 과정을 복사했어요.', 'info'), () => say('복사하지 못했어요. 브라우저 권한을 확인해 주세요.')); }
         catch (e) { say('이 브라우저에서는 복사를 지원하지 않아요.'); }
@@ -1143,30 +1094,30 @@
       const resetRecords = () => { setStore(s => ({ stars: 0, streak: 0, solved: {}, tut: {}, badges: {}, name: s.name, muted: s.muted, helpMode: s.helpMode })); setModal(null); say('기록을 모두 지웠어요.', 'info'); };
 
       const tutAllDone = TUTORIAL.every((_, i) => store.tut[i]);
-      const nextLabel = step ? (g.tutIdx < TUTORIAL.length - 1 ? `다음 미션 (${g.tutIdx + 2}/${TUTORIAL.length}) ▶` : '🚀 Stage 1 출발! ▶') : '다음 문제 ▶';
-      const starRow = n => [1, 2, 3].map(i => html`<span style=${{ color: n >= i ? '#f59e0b' : '#cbd5e1' }}>★</span>`);
+      const nextLabel = step ? (g.tutIdx < TUTORIAL.length - 1 ? `다음 미션 (${g.tutIdx + 2}/${TUTORIAL.length}) ▶` : 'Stage 1 출발! ▶') : '다음 문제 ▶';
+      const starRow = n => [1, 2, 3].map(i => html`<span class=${n >= i ? 'star-on' : 'star-off'}>★</span>`);
       const pick = fn => () => { SoundFX.select(); fn(); setMsg(null); };
 
       return html`
         <div class="game-window">
           <header class="header-bar">
-            <div class="brand">⚖️ 양팔저울 <span class="long">방정식</span></div>
+            <div class="brand">양팔저울 방정식</div>
             <nav class="stage-nav" aria-label="스테이지 선택">
               ${STAGES.filter(s => !s.adv || store.showAdv || g.stage >= 4).map(s => html`
                 <button key=${s.id} class=${'stage-pill' + (s.tutorial ? ' tutorial-pill' : '') + (g.stage === s.id && !g.custom ? ' active' : '')}
                   aria-current=${g.stage === s.id && !g.custom ? 'true' : null} onClick=${() => goStage(s.id)}>
                   ${s.name}${s.tutorial ? (tutAllDone ? html`<span class="done">✓</span>` : null) : (store.solved[s.id] ? html`<span class="done">✓${store.solved[s.id]}</span>` : null)}
                 </button>`)}
-              ${g.stage < 4 && html`<button class="stage-pill adv-toggle" aria-expanded=${!!store.showAdv} onClick=${() => setStore(s => ({ ...s, showAdv: !s.showAdv }))}>${store.showAdv ? '◂ 도전 접기' : '🚀 도전 ▸'}</button>`}
+              ${g.stage < 4 && html`<button class="stage-pill adv-toggle" aria-expanded=${!!store.showAdv} onClick=${() => setStore(s => ({ ...s, showAdv: !s.showAdv }))}>${store.showAdv ? '◂ 도전 접기' : '도전 ▸'}</button>`}
             </nav>
             <div class="header-stats">
-              <div class="stat-chip" title="모은 별"><span style="color:#facc15">★</span> ${store.stars}</div>
-              <div class="stat-chip" title="별 3개 연속 기록">🔥 ${store.streak}</div>
-              <button class="icon-btn" aria-label=${'배지 ' + badgeCount + '개'} onClick=${() => setModal('badges')}>🏅 ${badgeCount}/${BADGES.length}</button>
-              <button class="icon-btn" aria-label="문제 만들기" onClick=${() => { setShareLink(''); setModal('custom'); }}>✏️ <span class="long">문제 만들기</span></button>
-              <button class="icon-btn mobile-only-btn" onClick=${() => setShowNote(true)}>📓 노트(${g.log.length - 1})</button>
-              <button class="icon-btn" aria-label="도움말" onClick=${() => setModal('help')}>❓</button>
-              <button class="icon-btn" aria-label=${store.muted ? '소리 켜기' : '소리 끄기'} onClick=${() => setStore(s => ({ ...s, muted: !s.muted }))}>${store.muted ? '🔇' : '🔊'}</button>
+              <div class="stat-chip" title="모은 별"><span class="star">★</span> ${store.stars}</div>
+              <div class="stat-chip streak" title="별 3개 연속 기록">연속 ${store.streak}</div>
+              <button class="icon-btn" aria-label=${'배지 ' + badgeCount + '개'} onClick=${() => setModal('badges')}>배지 ${badgeCount}/${BADGES.length}</button>
+              <button class="icon-btn" aria-label="문제 만들기" onClick=${() => { setShareLink(''); setModal('custom'); }}>문제 만들기</button>
+              <button class="icon-btn mobile-only-btn" onClick=${() => setShowNote(true)}>노트 ${g.log.length - 1}</button>
+              <button class="icon-btn" aria-label="도움말" onClick=${() => setModal('help')}>도움말</button>
+              <button class="icon-btn" aria-label=${store.muted ? '소리 켜기' : '소리 끄기'} onClick=${() => setStore(s => ({ ...s, muted: !s.muted }))}>${store.muted ? '소리 끔' : '소리 켬'}</button>
             </div>
           </header>
 
@@ -1176,24 +1127,24 @@
                 <div class=${'goal-guide-card ' + (guide.kind === 'tutorial' ? 'tutorial-card' : guide.kind === 'split' ? 'split-card' : guide.kind === 'warn' ? 'warn-card' : guide.kind === 'solo' ? 'solo-card' : '')} aria-live="polite">
                   <div class="goal-badge">${guide.badge}</div>
                   <div class="goal-title">${guide.title}</div>
-                  ${guide.sub && html`<div class="goal-sub">💡 ${guide.sub}</div>`}
-                  ${canHint && html`<button class="hint-btn" onClick=${showHint}>💡 ${help === 0 && fullGuide.kind !== 'warn' ? '힌트: 지금 목표 보기' : '힌트: 방법 보기'}${g.hintUsed ? '' : ' (쓰면 ★ 최대 2개)'}</button>`}
+                  ${guide.sub && html`<div class="goal-sub">${guide.sub}</div>`}
+                  ${canHint && html`<button class="hint-btn" onClick=${showHint}>${help === 0 && fullGuide.kind !== 'warn' ? '힌트: 지금 목표 보기' : '힌트: 방법 보기'}${g.hintUsed ? '' : ' (쓰면 ★ 최대 2개)'}</button>`}
                 </div>
                 <div class="hud-right-group">
                   <div class="equation-hud" aria-label="지금의 식">
                     ${isEq ? html`
                       <span>${g.eq.L.map((t, i) => html`${i > 0 ? ' + ' : ''}${g.eq.blank && g.eq.blank.side === 'left' && g.eq.blank.idx === i ? html`<span class="blank-box">${g.eq.guess}</span>` : t}`)}</span>
-                      <span class=${'sign-badge ' + (g.eq.held ? 'unknown' : (balanced ? 'equal' : 'unequal'))}>${g.eq.held ? '?' : eqNow.sign}</span>
+                      <span key=${g.eq.held ? '?' : eqNow.sign} class=${'sign-badge ' + (g.eq.held ? 'unknown' : (balanced ? 'equal' : 'unequal'))}>${g.eq.held ? '?' : eqNow.sign}</span>
                       <span>${g.eq.R.map((t, i) => html`${i > 0 ? ' + ' : ''}${g.eq.blank && g.eq.blank.side === 'right' && g.eq.blank.idx === i ? html`<span class="blank-box">${g.eq.guess}</span>` : t}`)}</span>
                     ` : html`
                       <span>${fmt(left, gift)}</span>
-                      <span class=${'sign-badge ' + (balanced ? 'equal' : 'unequal')}>${cmp(left, right, secret)}</span>
+                      <span key=${cmp(left, right, secret)} class=${'sign-badge ' + (balanced ? 'equal' : 'unequal')}>${cmp(left, right, secret)}</span>
                       <span>${fmt(right, gift)}</span>`}
                   </div>
                   ${!step && !isEq && html`
                     <div class="moves-hud">
                       <div class="count">기울임: ${g.tilts}회</div>
-                      <div class="target">${g.challenge ? `📨 도전: 기울임 ${g.challenge.t}회 이하` : g.custom ? '연습 문제' : (g.hintUsed ? '힌트 사용: ★ 최대 2개' : '★3: 기울이지 않고 풀기')}</div>
+                      <div class="target">${g.challenge ? `도전: 기울임 ${g.challenge.t}회 이하` : g.custom ? '연습 문제' : (g.hintUsed ? '힌트 사용: ★ 최대 2개' : '★3: 기울이지 않고 풀기')}</div>
                       <div class="stars">${starRow(earned)}</div>
                     </div>`}
                 </div>
@@ -1202,20 +1153,19 @@
               <div class="scale-stage-center" ref=${stageRef}>
                 ${cleared && html`
                   <div class="clear-banner" role="status">
-                    <div style="font-size:1.5rem;white-space:nowrap">${earned === 3 ? '⭐⭐⭐' : earned === 2 ? '⭐⭐☆' : '⭐☆☆'}</div>
+                    <div class="banner-stars" aria-label=${'별 ' + earned + '개'}>${starRow(earned)}</div>
                     <div class="txt">
-                      <div class="main">${step ? step.clear : isEq ? eqClearText : `정답! x 상자 1개의 무게는 ${sgn(secret)} 입니다 🎉`}</div>
+                      <div class="main">${step ? step.clear : isEq ? eqClearText : `정답! x 상자 1개의 무게는 ${sgn(secret)} 입니다 `}</div>
                       ${isEq && html`<div class="sub">${eqWhy}</div>`}
                       ${!step && !isEq && html`<div class="sub">검산: ${checkText}</div>`}
                       ${!step && !isEq && html`<div class="sub">${challengeResult || `기울임 ${g.tilts}회 · 조작 ${g.moves}회${g.hintUsed ? ' · 힌트 사용' : ''}`}</div>`}
                     </div>
-                    ${!step && !isEq && html`<button class="dock-btn d-light" onClick=${() => { setChallengeLink(''); setModal('challenge'); }}>📨 도전장</button>`}
-                    ${!step && !isEq && earned < 3 && !g.hintUsed && html`<button class="dock-btn d-xpos" onClick=${handleReset}>🔄 별3 재도전</button>`}
+                    ${!step && !isEq && html`<button class="dock-btn d-light" onClick=${() => { setChallengeLink(''); setModal('challenge'); }}>도전장</button>`}
+                    ${!step && !isEq && earned < 3 && !g.hintUsed && html`<button class="dock-btn d-xpos" onClick=${handleReset}>별3 재도전</button>`}
                     <button class="dock-btn d-green pulse-highlight" onClick=${handleNext}>${nextLabel}</button>
                   </div>`}
                 ${awaiting && html`
                   <div class="clear-banner open-box" role="group" aria-label="상자 열기">
-                    <div style="font-size:1.4rem">🔐</div>
                     <div class="main">상자 안의 값은?</div>
                     <div class="stepper">
                       <span>x =</span>
@@ -1223,9 +1173,9 @@
                       <output class="guess" aria-live="polite">${sgn(guess)}</output>
                       <button class="num-chip light" aria-label="1 늘리기" onClick=${() => { SoundFX.select(); setGuess(v => Math.min(20, v + 1)); }}>+</button>
                     </div>
-                    <button class="dock-btn d-green pulse-highlight" onClick=${tryOpen}>🔓 열기</button>
+                    <button class="dock-btn d-green pulse-highlight" onClick=${tryOpen}>열기</button>
                   </div>`}
-                ${msg && !cleared && html`<div class=${'stage-toast ' + msg.kind + (awaiting ? ' low' : '')} role="alert" onClick=${() => setMsg(null)}>${msg.kind === 'error' ? '⚠️ ' : '✅ '}${msg.text}</div>`}
+                ${msg && !cleared && html`<div class=${'stage-toast ' + msg.kind + (awaiting ? ' low' : '')} role="alert" onClick=${() => setMsg(null)}>${msg.kind === 'error' ? '' : ''}${msg.text}</div>`}
 
                 ${!multi ? html`
                   <${ScaleView} left=${left} right=${right} secret=${secret} tilt=${isEq && g.eq.held ? 0 : tiltOf(left, right, secret)}
@@ -1237,7 +1187,7 @@
                     <div class="mini-scales-container">
                       ${scales.map((s, idx) => html`
                         <div key=${idx} class=${'mini-scale-card' + (idx === 0 ? ' source-card' : '') + (splitReady ? ' equal-ready' : '')}>
-                          <div class="mini-badge">${idx === 0 ? '📦 1번 저울' : `⚖️ ${idx + 1}번 저울`}</div>
+                          <div class="mini-badge">${idx === 0 ? '1번 저울' : `${idx + 1}번 저울`}</div>
                           <div class="mini-eq" style=${{ color: weightOf(s.left, secret) === weightOf(s.right, secret) ? '#047857' : '#b91c1c' }}>${eqText(s.left, s.right, secret, gift)}</div>
                           <${ScaleView} left=${s.left} right=${s.right} secret=${secret} tilt=${tiltOf(s.left, s.right, secret)}
                             gift=${gift} scale=${miniScale} crop=${MINI_CROP} onItem=${(side, type) => moveSplitItem(idx, side, type)} />
@@ -1246,12 +1196,12 @@
                     <div class="split-control-bar">
                       ${!splitReady && html`
                         <span class="lbl">1번 저울에서 옮기기:</span>
-                        ${scales[0].left.x !== 0 && html`<button class="dock-btn d-xpos" onClick=${() => moveSplitItem(0, 'left', 'x')}>왼쪽 ${gift ? '🎁' : '📦'} 1개</button>`}
+                        ${scales[0].left.x !== 0 && html`<button class="dock-btn d-xpos" onClick=${() => moveSplitItem(0, 'left', 'x')}>왼쪽 ${gift ? '상자' : 'x 상자'} 1개</button>`}
                         ${scales[0].left.num !== 0 && html`<button class="dock-btn d-pos" onClick=${() => moveSplitItem(0, 'left', 'num')}>왼쪽 ${scales[0].left.num > 0 ? '추' : '풍선'} 1개</button>`}
-                        ${scales[0].right.x !== 0 && html`<button class="dock-btn d-xpos" onClick=${() => moveSplitItem(0, 'right', 'x')}>오른쪽 ${gift ? '🎁' : '📦'} 1개</button>`}
+                        ${scales[0].right.x !== 0 && html`<button class="dock-btn d-xpos" onClick=${() => moveSplitItem(0, 'right', 'x')}>오른쪽 ${gift ? '상자' : 'x 상자'} 1개</button>`}
                         ${scales[0].right.num !== 0 && html`<button class="dock-btn d-pos" onClick=${() => moveSplitItem(0, 'right', 'num')}>오른쪽 ${scales[0].right.num > 0 ? '추' : '풍선'} 1개</button>`}
                       `}
-                      ${splitReady && html`<button class="dock-btn d-green pulse-highlight" onClick=${confirmSplit}>✨ 똑같이 나눴어요! (저울 1대만 남기기)</button>`}
+                      ${splitReady && html`<button class="dock-btn d-green pulse-highlight" onClick=${confirmSplit}>똑같이 나눴어요! (저울 1대만 남기기)</button>`}
                     </div>
                   </div>`}
               </div>
@@ -1261,22 +1211,22 @@
                   ${g.eq.kind === 'predict' ? html`
                     <div class="dock-section">
                       <span class="dock-label">손을 놓으면?</span>
-                      <button class="dock-btn d-pos" disabled=${g.eq.done} onClick=${() => eqPick('>')}>⬅ 왼쪽이 무거워요</button>
-                      <button class="dock-btn d-green" disabled=${g.eq.done} onClick=${() => eqPick('=')}>⚖️ 수평이에요 (=)</button>
-                      <button class="dock-btn d-pos" disabled=${g.eq.done} onClick=${() => eqPick('<')}>오른쪽이 무거워요 ➡</button>
+                      <button class="dock-btn d-pos" disabled=${g.eq.done} onClick=${() => eqPick('>')}>왼쪽이 무거워요</button>
+                      <button class="dock-btn d-green" disabled=${g.eq.done} onClick=${() => eqPick('=')}>수평이에요 (=)</button>
+                      <button class="dock-btn d-pos" disabled=${g.eq.done} onClick=${() => eqPick('<')}>오른쪽이 무거워요 </button>
                     </div>` : html`
                     <div class="dock-section">
                       <span class="dock-label">□ 에 올릴 추:</span>
                       <button class="num-chip light" aria-label="추 1개 빼기" disabled=${g.eq.done} onClick=${() => eqStep(-1)}>−</button>
                       <output class="guess-dock" aria-live="polite">${g.eq.guess}</output>
                       <button class="num-chip light" aria-label="추 1개 올리기" disabled=${g.eq.done} onClick=${() => eqStep(1)}>+</button>
-                      <button class=${'dock-btn d-green' + (g.eq.held && !g.eq.done ? ' pulse-highlight' : '')} disabled=${g.eq.done || !g.eq.held} onClick=${eqRelease}>✋ 저울 놓기</button>
+                      <button class=${'dock-btn d-green' + (g.eq.held && !g.eq.done ? ' pulse-highlight' : '')} disabled=${g.eq.done || !g.eq.held} onClick=${eqRelease}>저울 놓기</button>
                     </div>`}
-                  <div class="dock-section"><button class="dock-btn d-util" onClick=${newProblem}>🎲 새 문제</button></div>`}
+                  <div class="dock-section"><button class="dock-btn d-util" onClick=${newProblem}>새 문제</button></div>`}
                 ${isEq ? null : !multi ? html`
                   <div class=${'dock-section' + (!targetSide && !locked ? ' needs-select' : '')}>
                     <span class="dock-label">① 대상:</span>
-                    ${[['both', '🔗 양변 동시'], ['left', '좌변만'], ['right', '우변만']].map(([v, label]) => html`
+                    ${[['both', '양변 동시'], ['left', '좌변만'], ['right', '우변만']].map(([v, label]) => html`
                       <button key=${v} class=${'num-chip' + (targetSide === v ? ' active' : '')} aria-pressed=${targetSide === v} disabled=${locked} onClick=${pick(() => setTargetSide(v))}>${label}</button>`)}
                   </div>
                   <div class=${'dock-section' + (!stepSize && !locked ? ' needs-select' : '')}>
@@ -1286,56 +1236,56 @@
                   </div>
                   <div class="dock-section">
                     <span class="dock-label">③ 실행:</span>
-                    <button class=${'dock-btn d-pos' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('num', 1)}>🏋️ +${stepSize || '?'} 추</button>
-                    <button class=${'dock-btn d-neg' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('num', -1)}>🎈 −${stepSize || '?'} 풍선</button>
+                    <button class=${'dock-btn d-pos' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('num', 1)}>+${stepSize || '?'} 추</button>
+                    <button class=${'dock-btn d-neg' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('num', -1)}>−${stepSize || '?'} 풍선</button>
                     ${tools.x && html`
-                      <button class=${'dock-btn d-xpos' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('x', 1)}>📦 +${stepSize || '?'}x</button>
-                      <button class=${'dock-btn d-xneg' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('x', -1)}>📦 −${stepSize || '?'}x</button>`}
-                    ${tools.mul && html`<button class=${'dock-btn d-div' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${handleMultiply}>✖️ ${stepSize || '?'}배로 늘리기</button>`}
+                      <button class=${'dock-btn d-xpos' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('x', 1)}>+${stepSize || '?'}x</button>
+                      <button class=${'dock-btn d-xneg' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('x', -1)}>−${stepSize || '?'}x</button>`}
+                    ${tools.mul && html`<button class=${'dock-btn d-div' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${handleMultiply}>${stepSize || '?'}배로 늘리기</button>`}
                   </div>
                   ${(tools.split || tools.negate) && html`
                     <div class="dock-section">
-                      ${tools.split && html`<button class="dock-btn d-div" disabled=${cleared || animating || awaiting} onClick=${handleAddScale}>⚖️ 빈 저울 가져오기</button>`}
-                      ${tools.negate && html`<button class="dock-btn d-div" disabled=${locked} onClick=${handleNegate}>🔁 ×(−1)</button>`}
+                      ${tools.split && html`<button class="dock-btn d-div" disabled=${cleared || animating || awaiting} onClick=${handleAddScale}>빈 저울 가져오기</button>`}
+                      ${tools.negate && html`<button class="dock-btn d-div" disabled=${locked} onClick=${handleNegate}>×(−1)</button>`}
                     </div>`}
                 ` : html`
                   <div class="dock-section">
-                    <button class="dock-btn d-div" disabled=${scales.length >= MAX_SCALES} onClick=${handleAddScale}>➕ 빈 저울 더 가져오기 (지금 ${scales.length}대)</button>
-                    <button class="dock-btn d-util" onClick=${cancelSplit}>✖ 나누기 취소</button>
+                    <button class="dock-btn d-div" disabled=${scales.length >= MAX_SCALES} onClick=${handleAddScale}>빈 저울 더 가져오기 (지금 ${scales.length}대)</button>
+                    <button class="dock-btn d-util" onClick=${cancelSplit}>나누기 취소</button>
                   </div>`}
                 ${!isEq && html`
                   <div class="dock-section">
                     <button class="dock-btn d-light" disabled=${animating || !g.past.length || cleared} onClick=${handleUndo}>↩ 되돌리기</button>
-                    <button class="dock-btn d-util" disabled=${animating} onClick=${handleReset}>🔄 리셋</button>
-                    ${(!step) && html`<button class="dock-btn d-util" disabled=${animating} onClick=${newProblem}>🎲 새 문제</button>`}
+                    <button class="dock-btn d-util" disabled=${animating} onClick=${handleReset}>리셋</button>
+                    ${(!step) && html`<button class="dock-btn d-util" disabled=${animating} onClick=${newProblem}>새 문제</button>`}
                   </div>`}
               </div>
             </main>
 
             <aside class=${'notebook-sidebar' + (showNote ? ' mobile-open' : '')} aria-label="풀이 노트">
               <div class="notebook-header">
-                <span>📓 풀이 노트 <span style="font-size:0.75rem;color:#64748b">${g.log.length - 1}단계</span></span>
+                <span>풀이 노트<span class="n">${g.log.length - 1}단계</span></span>
                 <div style="display:flex;gap:6px">
-                  <button class="mini-btn" onClick=${copyNote}>📋 복사</button>
-                  ${narrow && html`<button class="mini-btn" onClick=${() => setShowNote(false)}>✖ 닫기</button>`}
+                  <button class="mini-btn" onClick=${copyNote}>복사</button>
+                  ${narrow && html`<button class="mini-btn" onClick=${() => setShowNote(false)}>닫기</button>`}
                 </div>
               </div>
               <div class="notebook-body">
                 ${g.log.map((it, i) => html`
                   <div key=${i} class=${'log-step' + (i === 0 ? ' first' : '')}>
-                    <div class="log-action">${i === 0 ? '📌 시작: ' + it.action : `Step ${i}. ${it.action}`}</div>
+                    <div class="log-action">${i === 0 ? '시작: ' + it.action : `${i}. ${it.action}`}</div>
                     <div class="log-eq">${it.eq}</div>
                     ${it.note && html`<div class="log-note">${it.note}</div>`}
                   </div>`)}
                 ${cleared && (hasBoxes || gift) && html`
                   <div class="log-step final">
-                    <div class="log-action" style="color:#15803d">🎉 상자 1개의 무게 구하기 완료!</div>
-                    <div class="log-eq" style="color:#15803d">∴ ${gift ? '🎁' : 'x'} = ${sgn(secret)}</div>
-                    ${!step && html`<div class="log-note" style="color:#15803d">검산: ${checkText}</div>`}
+                    <div class="log-action">상자 1개의 무게 구하기 완료!</div>
+                    <div class="log-eq">∴ ${gift ? '상자' : 'x'} = ${sgn(secret)}</div>
+                    ${!step && html`<div class="log-note">검산: ${checkText}</div>`}
                   </div>`}
               </div>
               <div class="notebook-footer">
-                💡 <b>조작 방법:</b> <b>① 대상</b>과 <b>② 개수</b>를 스스로 정한 뒤 <b>③ 실행</b>을 누르세요. 실수했다면 <b>↩ 되돌리기</b>(Ctrl+Z).
+                ${isEq ? html`<b>= 는 "양쪽이 같다"는 뜻이에요.</b> 저울이 수평일 때만 = 를 쓸 수 있어요.` : html`<b>조작 방법:</b> <b>① 대상</b>과 <b>② 개수</b>를 스스로 정한 뒤 <b>③ 실행</b>을 누르세요. 실수했다면 <b>↩ 되돌리기</b>(Ctrl+Z).`}
               </div>
             </aside>
           </div>
@@ -1343,7 +1293,7 @@
           ${modal === 'custom' && html`
             <div class="modal-backdrop" onClick=${() => setModal(null)}>
               <div class="modal-card" role="dialog" aria-label="문제 만들기" onClick=${e => e.stopPropagation()}>
-                <h3>✏️ 내 방정식 문제 만들기</h3>
+                <h3>내 방정식 문제 만들기</h3>
                 <p style="margin:0 0 10px">빈칸과 정답(x)을 넣으면 우변의 숫자가 자동으로 맞춰집니다.</p>
                 <div class="custom-input-row">
                   <input type="number" aria-label="좌변 x의 개수" min="1" max="4" value=${form.lx} onInput=${e => setForm({ ...form, lx: e.target.value })} />
@@ -1358,13 +1308,13 @@
                   <input type="number" aria-label="정답 x" min="-6" max="6" value=${form.x} onInput=${e => setForm({ ...form, x: e.target.value })} />
                 </div>
                 ${customProb.error
-                  ? html`<div class="preview-row bad">⚠️ ${customProb.error}</div>`
+                  ? html`<div class="preview-row bad">${customProb.error}</div>`
                   : html`<div class="preview-row">${fmt(customProb.l)} = ${fmt(customProb.r)}</div>`}
                 ${shareLink && html`<input class="link-box" readonly value=${shareLink} aria-label="문제 링크" onFocus=${e => e.target.select()} />`}
                 <div class="modal-actions">
                   <button class="dock-btn d-util" onClick=${() => setModal(null)}>취소</button>
-                  <button class="dock-btn d-light" disabled=${!!customProb.error} onClick=${makeLink}>🔗 링크 만들기</button>
-                  <button class="dock-btn d-pos" disabled=${!!customProb.error} onClick=${applyCustom}>⚖️ 이 문제로 시작</button>
+                  <button class="dock-btn d-light" disabled=${!!customProb.error} onClick=${makeLink}>링크 만들기</button>
+                  <button class="dock-btn d-pos" disabled=${!!customProb.error} onClick=${applyCustom}>이 문제로 시작</button>
                 </div>
               </div>
             </div>`}
@@ -1372,11 +1322,11 @@
           ${modal === 'badges' && html`
             <div class="modal-backdrop" onClick=${() => setModal(null)}>
               <div class="modal-card" role="dialog" aria-label="배지" onClick=${e => e.stopPropagation()}>
-                <h3>🏅 내 배지 (${badgeCount}/${BADGES.length})</h3>
+                <h3>내 배지 (${badgeCount}/${BADGES.length})</h3>
                 <div class="badge-grid">
                   ${BADGES.map(b => html`
                     <div key=${b.id} class=${'badge-card' + (store.badges[b.id] ? ' got' : '')}>
-                      <div class="ico">${store.badges[b.id] ? b.icon : '🔒'}</div>
+                      <div class="ico" aria-hidden="true">${b.icon}</div>
                       <div><div class="nm">${b.name}</div><div class="how">${b.how}</div></div>
                     </div>`)}
                 </div>
@@ -1387,7 +1337,7 @@
           ${modal === 'challenge' && html`
             <div class="modal-backdrop" onClick=${() => setModal(null)}>
               <div class="modal-card" role="dialog" aria-label="도전장 보내기" onClick=${e => e.stopPropagation()}>
-                <h3>📨 친구에게 도전장 보내기</h3>
+                <h3>친구에게 도전장 보내기</h3>
                 <p style="margin:0 0 10px">방금 푼 문제를 내 기록과 함께 링크로 보냅니다. 친구가 링크를 열면 같은 문제가 나와요.</p>
                 <div class="custom-input-row" style="font-size:0.95rem">
                   <span>내 이름(별명)</span>
@@ -1403,28 +1353,28 @@
                   <input class="link-box" readonly value=${challengeLink} aria-label="도전장 링크" onFocus=${e => e.target.select()} />`}
                 <div class="modal-actions">
                   <button class="dock-btn d-util" onClick=${() => setModal(null)}>닫기</button>
-                  <button class="dock-btn d-pos" onClick=${makeChallenge}>🔗 도전장 링크 만들기</button>
+                  <button class="dock-btn d-pos" onClick=${makeChallenge}>도전장 링크 만들기</button>
                 </div>
               </div>
             </div>`}
 
           ${badgeToast && html`
             <div class="badge-toast" role="status" onClick=${() => { setBadgeToast(null); setModal('badges'); }}>
-              🏅 새 배지! ${badgeToast.map(id => { const b = BADGES.find(x => x.id === id); return b ? b.icon + ' ' + b.name : ''; }).join(' · ')}
+              새 배지! ${badgeToast.map(id => { const b = BADGES.find(x => x.id === id); return b ? b.name : ''; }).join(', ')}
             </div>`}
 
           ${modal === 'help' && html`
             <div class="modal-backdrop" onClick=${() => setModal(null)}>
               <div class="modal-card" role="dialog" aria-label="도움말" onClick=${e => e.stopPropagation()}>
-                <h3>❓ 이렇게 해요</h3>
+                <h3>이렇게 해요</h3>
                 <ul>
                   <li><b>= 는 "양쪽이 같다"</b>는 뜻이에요. 저울이 수평일 때만 = 를 쓸 수 있어요.</li>
                   <li><b>추(+1)</b>는 접시를 무겁게, <b>풍선(−1)</b>은 가볍게 해요. 풍선은 추를 하나씩 달고 날아가요. 그래서 +1과 −1이 만나면 0이 됩니다.</li>
                   <li><b>① 대상</b>(어느 접시) → <b>② 개수</b> → <b>③ 실행</b> 순서로 조작해요.</li>
                   <li>저울이 <b>수평(=)</b>을 유지해야 등식이 성립해요. 그래서 <b>양변에 똑같이</b> 해야 합니다.</li>
-                  <li>상자가 여러 개면 <b>⚖️ 빈 저울 가져오기</b>로 똑같이 나누어 담아요. (나눗셈)</li>
+                  <li>상자가 여러 개면 <b>빈 저울 가져오기</b>로 똑같이 나누어 담아요. (나눗셈)</li>
                   <li>목표: 한쪽에 <b>x 상자 1개</b>, 반대쪽에 <b>숫자만</b> 남기기! 그다음 상자 안의 값을 맞히면 상자가 열려요.</li>
-                  <li>문제를 풀면 <b>📨 도전장</b>으로 친구에게 같은 문제를 보낼 수 있어요. <b>🏅 배지</b>도 모아 보세요.</li>
+                  <li>문제를 풀면 <b>도전장</b>으로 친구에게 같은 문제를 보낼 수 있어요. <b>배지</b>도 모아 보세요.</li>
                   <li><b>↩ 되돌리기</b>로 한 단계씩 돌아갈 수 있어요. (Ctrl+Z)</li>
                   <li>저울을 <b>한 번도 기울이지 않고</b>, 힌트 없이 풀면 별 3개예요.</li>
                 </ul>
@@ -1433,10 +1383,10 @@
                   ${[['auto', '자동 (풀수록 줄어듦)'], ['full', '항상 자세히'], ['none', '항상 스스로']].map(([v, label]) => html`
                     <button key=${v} class=${'mode-chip' + (store.helpMode === v ? ' active' : '')} aria-pressed=${store.helpMode === v} onClick=${() => setStore(s => ({ ...s, helpMode: v }))}>${label}</button>`)}
                 </div>
-                <p style="margin:6px 0 12px;font-size:0.78rem;color:#64748b">자동: 스테이지마다 처음 3문제는 방법까지, 다음 3문제는 목표만, 그다음부터는 안내 없이 풉니다. 막히면 [💡 힌트] 버튼으로 한 단계씩 펼칠 수 있어요. (힌트를 쓴 문제는 ★ 최대 2개)</p>
-                <p style="margin:0"><b>선생님께:</b> [✏️ 문제 만들기]에서 만든 문제는 [🔗 링크 만들기]로 학생에게 그대로 보낼 수 있어요. 별·기록은 이 기기의 브라우저에만 저장됩니다.</p>
+                <p style="margin:6px 0 12px;font-size:0.78rem;color:#64748b">자동: 스테이지마다 처음 3문제는 방법까지, 다음 3문제는 목표만, 그다음부터는 안내 없이 풉니다. 막히면 [힌트] 버튼으로 한 단계씩 펼칠 수 있어요. (힌트를 쓴 문제는 ★ 최대 2개)</p>
+                <p style="margin:0"><b>선생님께:</b> [문제 만들기]에서 만든 문제는 [링크 만들기]로 학생에게 그대로 보낼 수 있어요. 별·기록은 이 기기의 브라우저에만 저장됩니다.</p>
                 <div class="modal-actions">
-                  <button class="dock-btn d-neg" onClick=${resetRecords}>🗑 내 기록 지우기</button>
+                  <button class="dock-btn d-neg" onClick=${resetRecords}>내 기록 지우기</button>
                   <button class="dock-btn d-pos" onClick=${() => setModal(null)}>닫기</button>
                 </div>
               </div>
@@ -1444,6 +1394,7 @@
         </div>`;
     }
 
+    document.addEventListener('touchstart', function () {}, { passive: true });   // iOS에서 :active(눌림 효과)가 바로 보이게
     render(html`<${App} />`, document.getElementById('root'));
   })();
   </script>
