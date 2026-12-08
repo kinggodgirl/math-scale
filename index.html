@@ -88,6 +88,12 @@
     .tutorial-card .goal-badge { background: #fef3c7; color: #b45309; }
     .split-card .goal-badge { background: #ede9fe; color: #6d28d9; }
     .warn-card .goal-badge { background: #fee2e2; color: #b91c1c; }
+    .goal-guide-card.solo-card { border-color: #0d9488; background: #f0fdfa; }
+    .solo-card .goal-badge { background: #ccfbf1; color: #0f766e; }
+    .hint-btn { margin-top: 6px; background: #fff; border: 1.5px dashed #94a3b8; color: #334155; border-radius: 9px; padding: 5px 10px; font-size: 0.74rem; font-weight: 800; cursor: pointer; min-height: 30px; }
+    .mode-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mode-chip { border: 2px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 10px; padding: 8px 10px; font-size: 0.8rem; font-weight: 800; cursor: pointer; }
+    .mode-chip.active { border-color: #2563eb; background: #dbeafe; color: #1d4ed8; }
     .goal-title { font-size: 0.86rem; font-weight: 900; color: #0f172a; line-height: 1.35; }
     .goal-sub { font-size: 0.76rem; color: #475569; margin-top: 3px; font-weight: 600; line-height: 1.35; }
 
@@ -126,6 +132,20 @@
     .clear-banner .main { font-weight: 900; color: #065f46; font-size: 0.92rem; line-height: 1.35; }
     .clear-banner .sub { font-size: 0.76rem; color: #047857; margin-top: 2px; }
 
+    .clear-banner.open-box { background: rgba(255,251,235,0.98); border-color: #f59e0b; box-shadow: 0 12px 30px rgba(245,158,11,0.25); }
+    .clear-banner.open-box .main { color: #92400e; white-space: nowrap; }
+    .stepper { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 1.05rem; white-space: nowrap; }
+    .stepper .guess { min-width: 52px; text-align: center; font-size: 1.3rem; background: #fff; border: 2px solid #f59e0b; border-radius: 10px; padding: 2px 8px; }
+    .num-chip.light { background: #fff; color: #0f172a; border-color: #94a3b8; font-size: 1.15rem; min-width: 40px; height: 40px; }
+    .stage-toast.low { top: auto; bottom: 4px; }
+    .badge-toast { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 60; background: #0f172a; color: #fde047; border: 2px solid #facc15; border-radius: 16px; padding: 10px 18px; font-weight: 900; font-size: 0.9rem; max-width: 92%; width: max-content; text-align: center; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,0.35); animation: popIn 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+    .badge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .badge-card { display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 12px; border: 2px solid #e2e8f0; background: #f8fafc; opacity: 0.75; }
+    .badge-card.got { border-color: #facc15; background: #fffbeb; opacity: 1; }
+    .badge-card .ico { font-size: 1.6rem; }
+    .badge-card .nm { font-weight: 900; font-size: 0.82rem; color: #0f172a; }
+    .badge-card .how { font-size: 0.7rem; color: #64748b; line-height: 1.3; }
+    @media (max-width: 420px) { .badge-grid { grid-template-columns: 1fr; } }
     .scale-sizer { position: relative; flex-shrink: 0; }
     .scale-area { position: absolute; left: 0; top: 0; width: 620px; height: 380px; transform-origin: 0 0; }
     .scale-beam {
@@ -335,12 +355,19 @@
       if (p.num !== 0) parts.push(parts.length ? (p.num > 0 ? '+ ' : '− ') + Math.abs(p.num) : sgn(p.num));
       return parts.length ? parts.join(' ') : '0';
     }
+    // 검산: 처음 식의 x 자리에 값을 넣은 모습 (예: 2×3 + 1)
+    function subst(p, s) {
+      const v = s < 0 ? '(' + sgn(s) + ')' : String(s), parts = [];
+      if (p.x !== 0) parts.push(p.x === 1 ? v : (p.x === -1 ? '−' + v : sgn(p.x) + '×' + v));
+      if (p.num !== 0) parts.push(parts.length ? (p.num > 0 ? '+ ' : '− ') + Math.abs(p.num) : sgn(p.num));
+      return parts.length ? parts.join(' ') : '0';
+    }
     const eqText = (l, r, s, gift) => fmt(l, gift) + ' ' + cmp(l, r, s) + ' ' + fmt(r, gift);
 
     /* ───────────────────────── 저장 (새로고침해도 유지) ───────────────────────── */
     const STORE_KEY = 'math_scale_v2';
     function loadStore() {
-      const base = { stars: 0, streak: 0, solved: {}, tut: {}, muted: false };
+      const base = { stars: 0, streak: 0, solved: {}, tut: {}, muted: false, helpMode: 'auto', badges: {}, name: '' };
       try {
         const raw = localStorage.getItem(STORE_KEY);
         if (raw) return Object.assign(base, JSON.parse(raw));
@@ -464,6 +491,20 @@
       }
     ];
 
+    const BADGES = [
+      { id: 'tutor', icon: '🎓', name: '등식 박사', how: 'Stage 0의 미션 5개를 모두 완료' },
+      { id: 'first', icon: '🌱', name: '첫 정답', how: '방정식 문제를 처음으로 해결' },
+      { id: 'solo', icon: '🧭', name: '홀로서기', how: '안내가 없는 "스스로 풀기" 문제를 힌트 없이 해결' },
+      { id: 'streak5', icon: '🔥', name: '5연속 완벽', how: '힌트 없이 ★3으로 5문제 연속 해결' },
+      { id: 'streak10', icon: '☄️', name: '10연속 완벽', how: '힌트 없이 ★3으로 10문제 연속 해결' },
+      { id: 'all', icon: '🗺️', name: '탐험가', how: 'Stage 1~6을 각각 1문제 이상 해결' },
+      { id: 'neg', icon: '🎈', name: '음수 정복', how: 'Stage 6(음수 해)을 3문제 해결' },
+      { id: 'star50', icon: '🌟', name: '별 수집가', how: '별 50개 모으기' },
+      { id: 'maker', icon: '✏️', name: '출제왕', how: '직접 만든 문제를 풀고 도전장 보내기' },
+      { id: 'challenger', icon: '📨', name: '도전자', how: '친구가 보낸 도전장 문제 해결' },
+      { id: 'beat', icon: '🏆', name: '기록 달성', how: '도전장의 기록과 같거나 더 적은 횟수로 해결' }
+    ];
+
     const STAGES = [
       { id: 0, name: '🌟 Stage 0: 등식의 성질', tutorial: true },
       { id: 1, name: 'Stage 1: 덧셈' },
@@ -514,7 +555,7 @@
       if (Math.abs(rnum) > LIMIT.num) return { error: `우변 숫자가 ${sgn(rnum)}이 되어 접시에 다 올릴 수 없어요. (최대 ${LIMIT.num}개)` };
       return { l: { x: lx, num: lnum }, r: { x: rx, num: rnum }, secret: x };
     }
-    // 링크(#q=좌x,좌수,우x,우수)로 받은 문제 읽기
+    // 링크(#q=좌x,좌수,우x,우수)로 받은 문제 읽기. 도전장이면 &m=횟수&by=이름 이 붙는다.
     function parseHash() {
       const m = /[#&]q=(-?\d+),(-?\d+),(-?\d+),(-?\d+)/.exec(location.hash || '');
       if (!m) return null;
@@ -523,11 +564,19 @@
       const x = (rnum - lnum) / (lx - rx);
       if (!Number.isInteger(x)) return null;
       const p = buildCustom(lx, lnum, rx, x);
-      return p.error ? null : p;
+      if (p.error) return null;
+      // 도전장: &m=보낸 사람의 조작 횟수 &by=이름(별명)
+      const mm = /[#&]m=(\d{1,2})(?:&|$)/.exec(location.hash), by = /[#&]by=([^&]*)/.exec(location.hash);
+      if (mm && +mm[1] >= 1) {
+        let name = '';
+        try { name = decodeURIComponent(by ? by[1] : '').trim().slice(0, 12); } catch (e) {}
+        p.challenge = { m: +mm[1], by: name || '친구' };
+      }
+      return p;
     }
 
     let PID = 0;   // 문제마다 고유 번호 (애니메이션 도중 문제가 바뀌어도 꼬이지 않게)
-    function newGame(stage, tutIdx, prob, custom) {
+    function newGame(stage, tutIdx, prob, custom, autoHelp) {
       const step = stage === 0 && !custom ? TUTORIAL[tutIdx] : null;
       const l = step ? step.l : prob.l, r = step ? step.r : prob.r, secret = step ? step.secret : prob.secret;
       return {
@@ -535,9 +584,13 @@
         init: { l: { ...l }, r: { ...r } },
         left: { ...l }, right: { ...r },
         moves: 0, lastKey: null, optimal: step ? 1 : optimalMoves(l, r),
-        log: [{ action: step ? step.title : (custom ? '✏️ 직접 만든 방정식' : '처음 주어진 방정식'), eq: eqText(l, r, secret, step && step.gift) }],
+        log: [{ action: step ? step.title : (prob.challenge ? `📨 ${prob.challenge.by}의 도전장` : (custom ? '✏️ 직접 만든 방정식' : '처음 주어진 방정식')), eq: eqText(l, r, secret, step && step.gift) }],
         multi: null, past: [],
-        best: 0, counted: false          // 이 문제에서 이미 받은 별 / 콤보 반영 여부
+        best: 0, counted: false,         // 이 문제에서 이미 받은 별 / 콤보 반영 여부
+        autoHelp: autoHelp == null ? 2 : autoHelp,   // 이 문제를 시작할 때 정해진 도움 단계 (2 자세히 · 1 목표만 · 0 스스로)
+        hint: 0, hintUsed: false,        // 지금 펼쳐 본 힌트 단계 / 이 문제에서 힌트를 썼는지
+        opened: false,                   // 마지막에 상자 안의 값을 맞혀서 열었는지
+        challenge: (!step && prob && prob.challenge) || null   // 친구가 보낸 도전장 { m: 횟수, by: 이름 }
       };
     }
     const snapshot = g => ({ left: g.left, right: g.right, moves: g.moves, lastKey: g.lastKey, log: g.log, multi: g.multi });
@@ -546,7 +599,7 @@
     const BASE_W = 620, BASE_H = 380;
     const MINI_CROP = 90;   // 작은 저울은 위쪽 빈 공간을 잘라 내고 그린다
 
-    function ScaleView({ left, right, secret, tilt, cleared, poof, temp = ZERO_TEMP, onItem, gift, roleTags, scale = 1, crop = 0 }) {
+    function ScaleView({ left, right, secret, tilt, cleared, poof, temp = ZERO_TEMP, onItem, gift, roleTags, scale = 1, crop = 0, mark = true }) {
       const renderItems = (plate, side) => {
         const items = [];
         const opened = cleared && plate.x === 1 && plate.num === 0;
@@ -562,7 +615,7 @@
         }
         for (let i = 0; i < Math.abs(plate.num); i++) {
           const pos = plate.num > 0;
-          items.push(html`<button key=${side + '-n-' + i} class=${'item ' + (pos ? 'weight-pos' : 'balloon-neg') + (plate.x !== 0 ? ' distractor' : '')}
+          items.push(html`<button key=${side + '-n-' + i} class=${'item ' + (pos ? 'weight-pos' : 'balloon-neg') + (mark && plate.x !== 0 ? ' distractor' : '')}
             aria-label=${(side === 'left' ? '왼쪽' : '오른쪽') + ' 접시의 ' + (pos ? '추' : '풍선')}
             onClick=${() => onItem && onItem(side, 'num')}>${pos ? '1' : '−1'}</button>`);
         }
@@ -599,14 +652,17 @@
     /* ───────────────────────── 앱 ───────────────────────── */
     function App() {
       const [store, setStore] = useState(loadStore);
-      const [g, setG] = useState(() => { const p = parseHash(); return p ? newGame(3, 0, p, true) : newGame(0, 0); });
+      const [g, setG] = useState(() => { const p = parseHash(); return p ? newGame(3, 0, p, true, 1) : newGame(0, 0); });
       const [targetSide, setTargetSide] = useState(null);
       const [stepSize, setStepSize] = useState(null);
       const [msg, setMsg] = useState(null);                 // { text, kind: 'error' | 'info' }
       const [poof, setPoof] = useState(null);
       const [temp, setTemp] = useState(ZERO_TEMP);
       const [animating, setAnimating] = useState(false);
-      const [modal, setModal] = useState(null);             // 'custom' | 'help' | null
+      const [modal, setModal] = useState(null);             // 'custom' | 'help' | 'badges' | 'challenge' | null
+      const [guess, setGuess] = useState(0);                // 상자 열기: 학생이 고른 x의 값
+      const [badgeToast, setBadgeToast] = useState(null);   // 방금 받은 배지 id 목록
+      const [challengeLink, setChallengeLink] = useState('');
       const [showNote, setShowNote] = useState(false);
       const [form, setForm] = useState({ lx: 2, lnum: 1, rx: 0, x: 3 });
       const [shareLink, setShareLink] = useState('');
@@ -634,8 +690,10 @@
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/input|textarea/i.test(e.target.tagName)) { e.preventDefault(); undoRef.current && undoRef.current(); }
           if (e.key === 'Escape') { setModal(null); setShowNote(false); }
         };
+        const onHash = () => { const p = parseHash(); if (p) { setModal(null); startGame(newGame(3, 0, p, true, 1)); } };   // 열어 둔 채로 다른 문제 링크를 붙여 넣은 경우
         window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
+        window.addEventListener('hashchange', onHash);
+        return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', onHash); };
       }, []);
 
       /* ── 지금 상태에서 계산되는 값들 ── */
@@ -646,15 +704,22 @@
       const balanced = lW === rW;
       const hasBoxes = g.init.l.x !== 0 || g.init.r.x !== 0;
       const solvedForm = (left.x === 1 && left.num === 0 && right.x === 0) || (right.x === 1 && right.num === 0 && left.x === 0);
-      const cleared = !multi && !animating && (step ? step.check(left, right) : (balanced && solvedForm));
-      const earned = step ? 3 : starsFor(g.moves, g.optimal);
+      const atGoal = !step && !multi && !animating && balanced && solvedForm;
+      const awaiting = atGoal && !g.opened;        // x 상자 1개만 남음 → 값을 맞혀야 상자가 열린다
+      const cleared = !multi && !animating && (step ? step.check(left, right) : (atGoal && g.opened));
+      const checkText = `${subst(g.init.l, secret)} = ${subst(g.init.r, secret)} → ${sgn(weightOf(g.init.l, secret))} = ${sgn(weightOf(g.init.r, secret))} ✔`;
+      // 도움 단계: 같은 스테이지를 풀수록 자동으로 줄어든다 (처음 2문제 자세히 → 다음 2문제 목표만 → 이후 스스로)
+      const autoHelpFor = st => { const n = store.solved[st] || 0; return n < 2 ? 2 : (n < 4 ? 1 : 0); };
+      const baseHelp = step ? 2 : (store.helpMode === 'full' ? 2 : (store.helpMode === 'none' ? 0 : g.autoHelp));
+      const help = Math.min(2, baseHelp + g.hint);
+      const earned = step ? 3 : Math.min(g.hintUsed ? 2 : 3, starsFor(g.moves, g.optimal));
       const tools = {
         x: g.custom || g.stage >= 4,
         split: g.custom || g.stage >= 2 || !!(step && step.split),
         negate: g.custom || g.stage >= 4,
         mul: !!(step && step.mul)
       };
-      const locked = !!multi || cleared || animating;
+      const locked = !!multi || cleared || animating || awaiting;
       const ready = !!targetSide && !!stepSize && !animating;
 
       const say = (text, kind) => setMsg({ text, kind: kind || 'error' });
@@ -663,18 +728,19 @@
       const resetFx = () => { setTemp(ZERO_TEMP); setPoof(null); setAnimating(false); };
 
       // 상태를 바꿀 때마다 직전 상태를 쌓아 둔다 → [↩ 되돌리기]
-      const commit = fields => setG(cur => ({ ...cur, past: [...cur.past, snapshot(cur)].slice(-80), ...fields }));
-      const startGame = next => { resetFx(); clearSel(); setMsg(null); setG(next); };
+      const commit = fields => setG(cur => ({ ...cur, past: [...cur.past, snapshot(cur)].slice(-80), hint: 0, ...fields }));   // 한 단계 진행하면 펼친 힌트는 다시 접힌다
+      const showHint = () => { SoundFX.select(); setG(cur => ({ ...cur, hint: cur.hint + 1, hintUsed: true })); };
+      const startGame = next => { resetFx(); clearSel(); setMsg(null); setGuess(0); setG(next); };
 
-      const goStage = id => startGame(id === 0 ? newGame(0, 0) : newGame(id, 0, makeProblem(id, null)));
-      const newProblem = () => startGame(newGame(g.stage === 0 ? 3 : g.stage, 0, makeProblem(g.stage === 0 ? 3 : g.stage, g.custom ? null : g.init)));
+      const goStage = id => startGame(id === 0 ? newGame(0, 0) : newGame(id, 0, makeProblem(id, null), false, autoHelpFor(id)));
+      const newProblem = () => { const st = g.stage === 0 ? 3 : g.stage; startGame(newGame(st, 0, makeProblem(st, g.custom ? null : g.init), false, autoHelpFor(st))); };
       const handleNext = () => {
         if (step) { if (g.tutIdx < TUTORIAL.length - 1) startGame(newGame(0, g.tutIdx + 1)); else goStage(1); }
         else newProblem();
       };
       const handleReset = () => {
-        SoundFX.float(); resetFx(); clearSel(); setMsg(null);
-        setG(cur => ({ ...cur, left: { ...cur.init.l }, right: { ...cur.init.r }, moves: 0, lastKey: null, multi: null, past: [], log: [cur.log[0]] }));
+        SoundFX.float(); resetFx(); clearSel(); setMsg(null); setGuess(0);
+        setG(cur => ({ ...cur, left: { ...cur.init.l }, right: { ...cur.init.r }, moves: 0, lastKey: null, multi: null, past: [], log: [cur.log[0]], opened: false }));
       };
       const handleUndo = () => {
         if (animating || !g.past.length) return;
@@ -682,6 +748,35 @@
         setG(cur => { if (!cur.past.length) return cur; const prev = cur.past[cur.past.length - 1]; return { ...cur, ...prev, past: cur.past.slice(0, -1) }; });
       };
       undoRef.current = handleUndo;
+
+      // 상자 열기: 값을 맞히면 열리고, 처음 식에 넣어 검산한 결과를 보여 준다
+      const tryOpen = () => {
+        if (!awaiting) return;
+        if (guess === secret) { SoundFX.magic(); setMsg(null); setG(cur => ({ ...cur, opened: true })); }
+        else fail(`x = ${sgn(guess)} ? 아직 아니에요. 상자 반대쪽 접시에 무엇이 남았는지 다시 살펴보세요!`);
+      };
+
+      /* ── 배지 ── */
+      const grantBadges = ids => {
+        const fresh = ids.filter(id => !store.badges[id]);
+        if (!fresh.length) return;
+        setStore(s => ({ ...s, badges: { ...s.badges, ...Object.fromEntries(fresh.map(id => [id, true])) } }));
+        setBadgeToast(prev => [...new Set([...(prev || []), ...fresh])]);
+      };
+      useEffect(() => {      // 기록에서 저절로 정해지는 배지
+        const total = Object.values(store.solved).reduce((a, b) => a + b, 0), ids = [];
+        if (TUTORIAL.every((_, i) => store.tut[i])) ids.push('tutor');
+        if (total >= 1) ids.push('first');
+        if (store.streak >= 5) ids.push('streak5');
+        if (store.streak >= 10) ids.push('streak10');
+        if ((store.solved[6] || 0) >= 3) ids.push('neg');
+        if ([1, 2, 3, 4, 5, 6].every(i => store.solved[i])) ids.push('all');
+        if (store.stars >= 50) ids.push('star50');
+        grantBadges(ids);
+      }, [store.stars, store.streak, store.solved, store.tut]);
+      useEffect(() => { if (!badgeToast) return; const t = setTimeout(() => setBadgeToast(null), 4500); return () => clearTimeout(t); }, [badgeToast]);
+      // 도전장을 열었을 때 한 번 알려 준다
+      useEffect(() => { if (g.challenge) say(`📨 ${g.challenge.by}의 도전장! ${g.challenge.m}번 만에 풀었대요. 같거나 더 적게 풀 수 있을까요?`, 'info'); }, [g.pid]);
 
       /* ── 클리어 처리: 별·콤보는 문제당 한 번만 ── */
       useEffect(() => {
@@ -692,7 +787,11 @@
           if (!store.tut[g.tutIdx]) setStore(s => ({ ...s, stars: s.stars + 3, tut: { ...s.tut, [g.tutIdx]: true } }));
           return;
         }
-        if (g.custom) return;                       // 직접 만든 문제는 연습용 (별 없음)
+        const ev = [];
+        if (g.challenge) { ev.push('challenger'); if (g.moves <= g.challenge.m) ev.push('beat'); }
+        if (!g.custom && baseHelp === 0 && !g.hintUsed) ev.push('solo');
+        if (ev.length) grantBadges(ev);
+        if (g.custom) return;                       // 직접 만든 문제·도전장은 연습용 (별 없음)
         const gain = Math.max(0, earned - g.best);
         const first = !g.counted;
         if (gain || first) {
@@ -820,7 +919,7 @@
       const splitPossible = scales ? Object.values(splitTotals).every(v => v % scales.length === 0) : true;
 
       const handleAddScale = () => {
-        if (cleared || animating) return;
+        if (cleared || animating || awaiting) return;
         setMsg(null);
         if (!multi) {
           if (!balanced) return fail('저울이 수평(=)일 때만 나누어 담을 수 있어요! [↩ 되돌리기]로 먼저 수평을 맞춰 보세요.');
@@ -863,7 +962,7 @@
       };
 
       /* ── 안내 카드 ── */
-      const guide = (() => {
+      const fullGuide = (() => {
         const boxName = gift ? '🎁 상자' : '📦 x 상자';
         if (multi) {
           const n = scales.length;
@@ -877,6 +976,7 @@
           if (c) return { kind: 'warn', badge: '🚨 잠깐! 목표와 달라졌어요', title: c, sub: step.inst };
           return { kind: 'tutorial', badge: `🌟 등식의 성질 연습 (${g.tutIdx + 1}/${TUTORIAL.length})`, title: step.inst, sub: step.sub };
         }
+        if (awaiting) return { kind: 'tutorial', badge: '🔐 상자 열기', title: 'x 상자 1개만 남았어요! 상자 안에는 얼마가 들어 있을까요?', sub: '저울 위의 [x = ?]에서 −, + 로 값을 맞춘 뒤 [🔓 열기]를 누르세요.' };
         if (!balanced) return { kind: 'warn', badge: '🚨 평형이 깨졌어요!', title: '저울이 기울어져 등식(=)이 깨졌습니다!', sub: '반대쪽 접시에도 똑같이 해 주거나, [↩ 되돌리기]로 한 단계 전으로 돌아가세요.' };
         if (cleared) return { kind: '', badge: '🎉 목표 달성!', title: `접시에 x 상자 1개만 남았어요! x = ${sgn(secret)}`, sub: '양변에 똑같은 조작을 해서 x의 값을 구하는 것, 그것이 방정식을 푸는 것입니다.' };
         if (left.x !== 0 && right.x !== 0) return { kind: '', badge: '🎯 지금 목표: x 상자를 한쪽으로 모으기', title: '양쪽 접시에 모두 x 상자가 있어요. 한쪽에만 남기려면 어떻게 해야 할까요?', sub: '[① 대상]과 [② 개수]를 고른 뒤 [📦 −x]로 양쪽에서 똑같이 덜어내 보세요.' };
@@ -886,9 +986,15 @@
         if (Math.abs(xp.x) > 1) return { kind: '', badge: '🎯 마지막 목표: x 상자 1개의 무게 찾기', title: `x 상자가 ${Math.abs(xp.x)}개 있어요. 상자 1개의 무게를 알려면 저울이 모두 몇 대 필요할까요?`, sub: '[⚖️ 빈 저울 가져오기]를 눌러 똑같이 나누어 담아 보세요!' };
         return { kind: '', badge: '🎯 거의 다 왔어요', title: '한쪽에는 x 상자 1개, 반대쪽에는 숫자만 남겨 보세요.', sub: '[↩ 되돌리기]로 한 단계씩 돌아갈 수 있어요.' };
       })();
+      // 도움 줄이기: 단계가 낮으면 방법(💡)을 감추고, 가장 낮으면 목표도 감춘다. 기울어짐 같은 '결과 알림'은 남긴다.
+      const fading = !step && !multi && !cleared && !awaiting;
+      const canHint = fading && help < 2;
+      const guide = !fading || help === 2 ? fullGuide
+        : (help === 1 || fullGuide.kind === 'warn') ? { ...fullGuide, sub: null }
+        : { kind: 'solo', badge: '🧭 스스로 풀기', title: '이번엔 안내 없이 풀어 보세요. 한쪽에 x 상자 1개, 반대쪽에 숫자만 남기면 됩니다.', sub: null };
 
       // 접시 아래 목표 표시 (x가 더 많은 쪽이 "x만 남기기")
-      const roleTags = (hasBoxes && !step) || (step && step.split) ? (() => {
+      const roleTags = (hasBoxes && !step && help >= 1) || (step && step.split) ? (() => {
         const xLeft = Math.abs(left.x) >= Math.abs(right.x);
         return { left: xLeft ? 'x' : 'num', right: xLeft ? 'num' : 'x' };
       })() : null;
@@ -910,7 +1016,7 @@
       const applyCustom = () => {
         if (customProb.error) return;
         setModal(null); setShareLink('');
-        startGame(newGame(g.stage === 0 ? 3 : g.stage, 0, customProb, true));
+        startGame(newGame(g.stage === 0 ? 3 : g.stage, 0, customProb, true, 1));
       };
       const makeLink = () => {
         if (customProb.error) return;
@@ -919,13 +1025,24 @@
         setShareLink(url);
         try { navigator.clipboard.writeText(url).then(() => say('문제 링크를 복사했어요! 학생들에게 붙여넣어 보내세요.', 'info'), () => {}); } catch (e) {}
       };
+      const makeChallenge = () => {
+        const { l, r } = g.init, name = (store.name || '').trim().slice(0, 12);
+        const url = location.href.split('#')[0] + `#q=${l.x},${l.num},${r.x},${r.num}&m=${Math.min(99, g.moves)}` + (name ? `&by=${encodeURIComponent(name)}` : '');
+        setChallengeLink(url);
+        if (g.custom && !g.challenge) grantBadges(['maker']);
+        try { navigator.clipboard.writeText(url).catch(() => {}); } catch (e) {}
+      };
+      const challengeResult = g.challenge ? (g.moves < g.challenge.m ? `🏆 ${g.challenge.by}의 기록(${g.challenge.m}회)을 깼어요!`
+        : (g.moves === g.challenge.m ? `🤝 ${g.challenge.by}의 기록(${g.challenge.m}회)과 같아요!` : `${g.challenge.by}의 기록은 ${g.challenge.m}회예요. [🔄 리셋]으로 다시 도전해 보세요!`)) : null;
+      const badgeCount = BADGES.filter(b => store.badges[b.id]).length;
       const copyNote = () => {
         const lines = g.log.map((it, i) => (i === 0 ? '[시작] ' : `[${i}] ${it.action}\n     `) + it.eq);
         if (cleared && (hasBoxes || gift)) lines.push(`∴ ${gift ? '🎁' : 'x'} = ${sgn(secret)}`);
+        if (cleared && !step) lines.push(`검산: ${checkText}`);
         try { navigator.clipboard.writeText(lines.join('\n')).then(() => say('풀이 과정을 복사했어요.', 'info'), () => say('복사하지 못했어요. 브라우저 권한을 확인해 주세요.')); }
         catch (e) { say('이 브라우저에서는 복사를 지원하지 않아요.'); }
       };
-      const resetRecords = () => { setStore(s => ({ stars: 0, streak: 0, solved: {}, tut: {}, muted: s.muted })); setModal(null); say('기록을 모두 지웠어요.', 'info'); };
+      const resetRecords = () => { setStore(s => ({ stars: 0, streak: 0, solved: {}, tut: {}, badges: {}, name: s.name, muted: s.muted, helpMode: s.helpMode })); setModal(null); say('기록을 모두 지웠어요.', 'info'); };
 
       const tutAllDone = TUTORIAL.every((_, i) => store.tut[i]);
       const nextLabel = step ? (g.tutIdx < TUTORIAL.length - 1 ? `다음 미션 (${g.tutIdx + 2}/${TUTORIAL.length}) ▶` : '🚀 Stage 1 출발! ▶') : '다음 문제 ▶';
@@ -946,6 +1063,7 @@
             <div class="header-stats">
               <div class="stat-chip" title="모은 별"><span style="color:#facc15">★</span> ${store.stars}</div>
               <div class="stat-chip" title="별 3개 연속 기록">🔥 ${store.streak}</div>
+              <button class="icon-btn" aria-label=${'배지 ' + badgeCount + '개'} onClick=${() => setModal('badges')}>🏅 ${badgeCount}/${BADGES.length}</button>
               <button class="icon-btn" aria-label="문제 만들기" onClick=${() => { setShareLink(''); setModal('custom'); }}>✏️ <span class="long">문제 만들기</span></button>
               <button class="icon-btn mobile-only-btn" onClick=${() => setShowNote(true)}>📓 노트(${g.log.length - 1})</button>
               <button class="icon-btn" aria-label="도움말" onClick=${() => setModal('help')}>❓</button>
@@ -956,10 +1074,11 @@
           <div class="main-workspace">
             <main class="canvas-section">
               <div class="canvas-hud">
-                <div class=${'goal-guide-card ' + (guide.kind === 'tutorial' ? 'tutorial-card' : guide.kind === 'split' ? 'split-card' : guide.kind === 'warn' ? 'warn-card' : '')} aria-live="polite">
+                <div class=${'goal-guide-card ' + (guide.kind === 'tutorial' ? 'tutorial-card' : guide.kind === 'split' ? 'split-card' : guide.kind === 'warn' ? 'warn-card' : guide.kind === 'solo' ? 'solo-card' : '')} aria-live="polite">
                   <div class="goal-badge">${guide.badge}</div>
                   <div class="goal-title">${guide.title}</div>
-                  <div class="goal-sub">💡 ${guide.sub}</div>
+                  ${guide.sub && html`<div class="goal-sub">💡 ${guide.sub}</div>`}
+                  ${canHint && html`<button class="hint-btn" onClick=${showHint}>💡 ${help === 0 && fullGuide.kind !== 'warn' ? '힌트: 지금 목표 보기' : '힌트: 방법 보기'}${g.hintUsed ? '' : ' (쓰면 ★ 최대 2개)'}</button>`}
                 </div>
                 <div class="hud-right-group">
                   <div class="equation-hud" aria-label="지금의 식">
@@ -970,7 +1089,7 @@
                   ${!step && html`
                     <div class="moves-hud">
                       <div class="count">조작: ${g.moves}회</div>
-                      <div class="target">${g.custom ? '연습 문제' : `★3 목표: ${g.optimal}회`}</div>
+                      <div class="target">${g.challenge ? `📨 도전 기록: ${g.challenge.m}회` : g.custom ? '연습 문제' : (g.hintUsed ? '힌트 사용: ★ 최대 2개' : `★3 목표: ${g.optimal}회`)}</div>
                       <div class="stars">${starRow(earned)}</div>
                     </div>`}
                 </div>
@@ -982,17 +1101,31 @@
                     <div style="font-size:1.5rem;white-space:nowrap">${earned === 3 ? '⭐⭐⭐' : earned === 2 ? '⭐⭐☆' : '⭐☆☆'}</div>
                     <div class="txt">
                       <div class="main">${step ? step.clear : `정답! x 상자 1개의 무게는 ${sgn(secret)} 입니다 🎉`}</div>
-                      ${!step && html`<div class="sub">조작 ${g.moves}회 (★3 목표 ${g.optimal}회)</div>`}
+                      ${!step && html`<div class="sub">검산: ${checkText}</div>`}
+                      ${!step && html`<div class="sub">${challengeResult || `조작 ${g.moves}회 (★3 목표 ${g.optimal}회)${g.hintUsed ? ' · 힌트 사용' : ''}`}</div>`}
                     </div>
-                    ${!step && earned < 3 && html`<button class="dock-btn d-xpos" onClick=${handleReset}>🔄 별3 재도전</button>`}
+                    ${!step && html`<button class="dock-btn d-light" onClick=${() => { setChallengeLink(''); setModal('challenge'); }}>📨 도전장</button>`}
+                    ${!step && earned < 3 && !g.hintUsed && html`<button class="dock-btn d-xpos" onClick=${handleReset}>🔄 별3 재도전</button>`}
                     <button class="dock-btn d-green pulse-highlight" onClick=${handleNext}>${nextLabel}</button>
                   </div>`}
-                ${msg && !cleared && html`<div class=${'stage-toast ' + msg.kind} role="alert" onClick=${() => setMsg(null)}>${msg.kind === 'error' ? '⚠️ ' : '✅ '}${msg.text}</div>`}
+                ${awaiting && html`
+                  <div class="clear-banner open-box" role="group" aria-label="상자 열기">
+                    <div style="font-size:1.4rem">🔐</div>
+                    <div class="main">상자 안의 값은?</div>
+                    <div class="stepper">
+                      <span>x =</span>
+                      <button class="num-chip light" aria-label="1 줄이기" onClick=${() => { SoundFX.select(); setGuess(v => Math.max(-20, v - 1)); }}>−</button>
+                      <output class="guess" aria-live="polite">${sgn(guess)}</output>
+                      <button class="num-chip light" aria-label="1 늘리기" onClick=${() => { SoundFX.select(); setGuess(v => Math.min(20, v + 1)); }}>+</button>
+                    </div>
+                    <button class="dock-btn d-green pulse-highlight" onClick=${tryOpen}>🔓 열기</button>
+                  </div>`}
+                ${msg && !cleared && html`<div class=${'stage-toast ' + msg.kind + (awaiting ? ' low' : '')} role="alert" onClick=${() => setMsg(null)}>${msg.kind === 'error' ? '⚠️ ' : '✅ '}${msg.text}</div>`}
 
                 ${!multi ? html`
                   <${ScaleView} left=${left} right=${right} secret=${secret} tilt=${tiltOf(left, right, secret)}
                     cleared=${cleared && (hasBoxes || gift)} poof=${poof} temp=${temp} onItem=${handleItemClick}
-                    gift=${gift} roleTags=${roleTags} scale=${mainScale} />
+                    gift=${gift} roleTags=${roleTags} scale=${mainScale} mark=${help >= 1} />
                 ` : html`
                   <div class="multi-scales-workspace">
                     <div class="mini-scales-container">
@@ -1040,7 +1173,7 @@
                   </div>
                   ${(tools.split || tools.negate) && html`
                     <div class="dock-section">
-                      ${tools.split && html`<button class="dock-btn d-div" disabled=${cleared || animating} onClick=${handleAddScale}>⚖️ 빈 저울 가져오기</button>`}
+                      ${tools.split && html`<button class="dock-btn d-div" disabled=${cleared || animating || awaiting} onClick=${handleAddScale}>⚖️ 빈 저울 가져오기</button>`}
                       ${tools.negate && html`<button class="dock-btn d-div" disabled=${locked} onClick=${handleNegate}>🔁 ×(−1)</button>`}
                     </div>`}
                 ` : html`
@@ -1075,6 +1208,7 @@
                   <div class="log-step final">
                     <div class="log-action" style="color:#15803d">🎉 상자 1개의 무게 구하기 완료!</div>
                     <div class="log-eq" style="color:#15803d">∴ ${gift ? '🎁' : 'x'} = ${sgn(secret)}</div>
+                    ${!step && html`<div class="log-note" style="color:#15803d">검산: ${checkText}</div>`}
                   </div>`}
               </div>
               <div class="notebook-footer">
@@ -1112,6 +1246,50 @@
               </div>
             </div>`}
 
+          ${modal === 'badges' && html`
+            <div class="modal-backdrop" onClick=${() => setModal(null)}>
+              <div class="modal-card" role="dialog" aria-label="배지" onClick=${e => e.stopPropagation()}>
+                <h3>🏅 내 배지 (${badgeCount}/${BADGES.length})</h3>
+                <div class="badge-grid">
+                  ${BADGES.map(b => html`
+                    <div key=${b.id} class=${'badge-card' + (store.badges[b.id] ? ' got' : '')}>
+                      <div class="ico">${store.badges[b.id] ? b.icon : '🔒'}</div>
+                      <div><div class="nm">${b.name}</div><div class="how">${b.how}</div></div>
+                    </div>`)}
+                </div>
+                <div class="modal-actions"><button class="dock-btn d-pos" onClick=${() => setModal(null)}>닫기</button></div>
+              </div>
+            </div>`}
+
+          ${modal === 'challenge' && html`
+            <div class="modal-backdrop" onClick=${() => setModal(null)}>
+              <div class="modal-card" role="dialog" aria-label="도전장 보내기" onClick=${e => e.stopPropagation()}>
+                <h3>📨 친구에게 도전장 보내기</h3>
+                <p style="margin:0 0 10px">방금 푼 문제를 내 기록과 함께 링크로 보냅니다. 친구가 링크를 열면 같은 문제가 나와요.</p>
+                <div class="custom-input-row" style="font-size:0.95rem">
+                  <span>내 이름(별명)</span>
+                  <input type="text" maxlength="12" aria-label="내 이름 또는 별명" style="width:150px" value=${store.name} onInput=${e => { setChallengeLink(''); setStore(s => ({ ...s, name: e.target.value.slice(0, 12) })); }} />
+                </div>
+                <div class="preview-row" style="font-size:1rem">
+                  ${(store.name || '').trim() || '친구'}의 도전장<br />
+                  <span style="font-size:1.3rem">${fmt(g.init.l)} = ${fmt(g.init.r)}</span><br />
+                  나는 ${g.moves}번 만에 풀었어!
+                </div>
+                ${challengeLink && html`
+                  <p style="margin:0;font-size:0.78rem">링크를 복사했어요. 복사가 안 됐다면 아래 주소를 눌러 직접 복사하세요.</p>
+                  <input class="link-box" readonly value=${challengeLink} aria-label="도전장 링크" onFocus=${e => e.target.select()} />`}
+                <div class="modal-actions">
+                  <button class="dock-btn d-util" onClick=${() => setModal(null)}>닫기</button>
+                  <button class="dock-btn d-pos" onClick=${makeChallenge}>🔗 도전장 링크 만들기</button>
+                </div>
+              </div>
+            </div>`}
+
+          ${badgeToast && html`
+            <div class="badge-toast" role="status" onClick=${() => { setBadgeToast(null); setModal('badges'); }}>
+              🏅 새 배지! ${badgeToast.map(id => { const b = BADGES.find(x => x.id === id); return b ? b.icon + ' ' + b.name : ''; }).join(' · ')}
+            </div>`}
+
           ${modal === 'help' && html`
             <div class="modal-backdrop" onClick=${() => setModal(null)}>
               <div class="modal-card" role="dialog" aria-label="도움말" onClick=${e => e.stopPropagation()}>
@@ -1121,10 +1299,17 @@
                   <li><b>① 대상</b>(어느 접시) → <b>② 개수</b> → <b>③ 실행</b> 순서로 조작해요.</li>
                   <li>저울이 <b>수평(=)</b>을 유지해야 등식이 성립해요. 그래서 <b>양변에 똑같이</b> 해야 합니다.</li>
                   <li>상자가 여러 개면 <b>⚖️ 빈 저울 가져오기</b>로 똑같이 나누어 담아요. (나눗셈)</li>
-                  <li>목표: 한쪽에 <b>x 상자 1개</b>, 반대쪽에 <b>숫자만</b> 남기기!</li>
+                  <li>목표: 한쪽에 <b>x 상자 1개</b>, 반대쪽에 <b>숫자만</b> 남기기! 그다음 상자 안의 값을 맞히면 상자가 열려요.</li>
+                  <li>문제를 풀면 <b>📨 도전장</b>으로 친구에게 같은 문제를 보낼 수 있어요. <b>🏅 배지</b>도 모아 보세요.</li>
                   <li><b>↩ 되돌리기</b>로 한 단계씩 돌아갈 수 있어요. (Ctrl+Z)</li>
-                  <li>적은 횟수로 풀수록 별을 많이 받아요. 같은 조작을 이어서 하면 1회로 셉니다.</li>
+                  <li>적은 횟수로, 힌트 없이 풀수록 별을 많이 받아요. 같은 조작을 이어서 하면 1회로 셉니다.</li>
                 </ul>
+                <p style="margin:0 0 6px"><b>안내(도움) 수준</b></p>
+                <div class="mode-row" role="group" aria-label="안내 수준">
+                  ${[['auto', '자동 (풀수록 줄어듦)'], ['full', '항상 자세히'], ['none', '항상 스스로']].map(([v, label]) => html`
+                    <button key=${v} class=${'mode-chip' + (store.helpMode === v ? ' active' : '')} aria-pressed=${store.helpMode === v} onClick=${() => setStore(s => ({ ...s, helpMode: v }))}>${label}</button>`)}
+                </div>
+                <p style="margin:6px 0 12px;font-size:0.78rem;color:#64748b">자동: 스테이지마다 처음 2문제는 방법까지, 다음 2문제는 목표만, 그다음부터는 안내 없이 풉니다. 막히면 [💡 힌트] 버튼으로 한 단계씩 펼칠 수 있어요. (힌트를 쓴 문제는 ★ 최대 2개)</p>
                 <p style="margin:0"><b>선생님께:</b> [✏️ 문제 만들기]에서 만든 문제는 [🔗 링크 만들기]로 학생에게 그대로 보낼 수 있어요. 별·기록은 이 기기의 브라우저에만 저장됩니다.</p>
                 <div class="modal-actions">
                   <button class="dock-btn d-neg" onClick=${resetRecords}>🗑 내 기록 지우기</button>
