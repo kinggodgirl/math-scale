@@ -144,6 +144,21 @@
     .box-x.see::after { display: none; }
     .box-x .inside { position: absolute; left: 2px; right: 2px; bottom: 3px; display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
     .box-x .inside i { width: 8px; height: 8px; background: var(--steel); border: 1.5px solid var(--ink); border-radius: 2px; }
+    .split-note { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); z-index: 6; background: #ece7fb; border: 2px solid var(--ink); border-radius: 8px; padding: 3px 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+    .mini-scales-container.split-show { margin: 0; animation: fadeUp 0.3s ease-out; }
+    .canvas-section.w6mode .equation-hud { display: none; }
+    .w6 { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; overflow-y: auto; }
+    .w6.done { justify-content: flex-start; padding-top: 78px; }
+    .sheet { background: #fffef8; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 18px 8px 44px; min-width: min(92%, 360px); max-width: 96%;
+      background-image: linear-gradient(to right, transparent 27px, #f3b5a8 27px, #f3b5a8 29px, transparent 29px), repeating-linear-gradient(to bottom, transparent 0, transparent 47px, #d6e3ee 47px, #d6e3ee 48px); }
+    .sheet .ln { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; height: 48px; line-height: 48px; animation: fadeUp 0.25s ease-out; }
+    .sheet .ln .e { font-family: var(--display); font-size: 1.8rem; white-space: nowrap; color: #51615c; }
+    .sheet .ln.cur .e { color: var(--ink); font-size: 2.1rem; }
+    .sheet .ln .nt { font-size: 0.8rem; font-weight: 700; color: var(--note); white-space: nowrap; }
+    .sheet .ln.chk .e { color: var(--ok); font-size: 1.3rem; }
+    .sheet .ln.chk .nt { color: var(--ok); }
+    .opt-list { flex-wrap: wrap; justify-content: center; }
+    .dock-btn.tray-btn.opt { font-family: var(--body); font-weight: 700; font-size: 0.95rem; min-height: 48px; padding: 6px 14px; }
     .cloth { width: 150px; height: 66px; background: var(--chalk); border: 2px solid var(--ink); border-radius: 46px 46px 6px 6px; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 1.8rem; color: #7c8a85; animation: itemDrop 0.25s ease-out; }
     .expr-tag { position: absolute; top: 100%; margin-top: 12px; font-family: var(--display); font-size: 2rem; line-height: 1.25; white-space: nowrap; background: var(--card); border: 2px solid var(--ink); border-radius: 10px; padding: 3px 14px 0; }
     .expr-tag .blank-box { border-width: 2px; }
@@ -376,6 +391,7 @@
     @keyframes poofAnim { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes bannerIn { 0% { transform: translateX(-50%) translateY(-8px); opacity: 0; } 100% { transform: translateX(-50%) translateY(0); opacity: 1; } }
     @keyframes boxReady { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-6px) rotate(-5deg); } 70% { transform: translateY(-3px) rotate(5deg); } }
+    @keyframes fadeUp { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
     @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
     @keyframes signPop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
     @keyframes flyAway {
@@ -431,7 +447,7 @@
     /* ───────────────────────── 저장 (새로고침해도 유지) ───────────────────────── */
     const STORE_KEY = 'math_scale_v2';
     function loadStore() {
-      const base = { stars: 0, streak: 0, solved: {}, tut: {}, muted: false, helpMode: 'auto', badges: {}, name: '', seen: {}, eqLv: {}, w2Lv: {}, w3Lv: {} };
+      const base = { stars: 0, streak: 0, solved: {}, tut: {}, muted: false, helpMode: 'auto', badges: {}, name: '', seen: {}, eqLv: {}, w2Lv: {}, w3Lv: {}, w4Lv: {}, w5Lv: {}, w6Lv: {} };
       try {
         const raw = localStorage.getItem(STORE_KEY);
         if (raw) return Object.assign(base, JSON.parse(raw));
@@ -697,52 +713,141 @@
         hint: 0, hintUsed: false,        // 지금 펼쳐 본 힌트 단계 / 이 문제에서 힌트를 썼는지
         opened: false,                   // 마지막에 상자 안의 값을 맞혀서 열었는지
         challenge: (!step && prob && prob.challenge) || null,
-        w2: null, w3: null,              // 월드 2·3 문제 (그 월드에서만)  // 친구가 보낸 도전장 { t: 기울인 횟수, by: 이름 }
+        w2: null, w3: null, w6: null,    // 월드 2 / 상자 월드(3·4·5) / 월드 6 문제 (그 월드에서만)  // 친구가 보낸 도전장 { t: 기울인 횟수, by: 이름 }
         eq: null                         // 등호 놀이 문제 (그 스테이지에서만)
       };
     }
     // lv: 0~9 는 정해진 레벨, null 은 자유 놀이
-    /* 월드 3 "상자 열기": x + a = b
-       tap   → 양쪽에서 똑같이 내려 상자만 남기고, 상자 안의 개수를 고른다
-       plan  → 접시가 가려진 채 식만 보고 "몇 개씩 내릴지" 먼저 고른다
-       check → 저울 없이 식만 보고 x 를 고른다 */
-    const W3 = -3;
-    const W3_LEVELS = [
-      { bx: 'left', a: 2, x: 3, see: true },      // x + 2 = 5 (상자 속이 보임)
-      { bx: 'left', a: 1, x: 3 },                 // x + 1 = 4
-      { bx: 'left', a: 3, x: 2 },                 // x + 3 = 5
-      { bx: 'right', a: 2, x: 4 },                // 6 = x + 2
-      { bx: 'left', a: 4, x: 5 },                 // x + 4 = 9
-      { bx: 'right', a: 3, x: 3 },                // 6 = x + 3
-      { bx: 'left', a: 3, x: 4, mode: 'plan' },   // x + 3 = 7
-      { bx: 'right', a: 2, x: 5, mode: 'plan' },  // 7 = x + 2
-      { bx: 'left', a: 5, x: 2, mode: 'plan' },   // x + 5 = 7
-      { bx: 'right', a: 4, x: 4, mode: 'plan' }   // 8 = x + 4
-    ];
-    const W3_CHECKS = 3, W3_COUNT = W3_LEVELS.length + W3_CHECKS, W3_SLOTS = Array.from({ length: W3_COUNT }, (_, i) => i);
-    const uniq4 = (first, cands) => { const out = [first]; for (const c of cands) { if (out.length >= 4) break; if (c > 0 && c <= 12 && !out.includes(c)) out.push(c); } return out.sort((p, q) => p - q); };
+    /* 상자 월드 (3·4·5): 한 가지 엔진으로 n x + a = b 를 다룬다
+       월드 3 상자 열기      x + a = b   양쪽에서 똑같이 내리기
+       월드 4 똑같이 나누기   n x = b     저울 n대로 똑같이 나누기
+       월드 5 두 번에 풀기    n x + a = b 내리기와 나누기를 이어서
+       레벨 방식:  tap → 직접 조작 / plan → 접시가 가려진 채 식만 보고 고르기 / check → 저울 없이 x 고르기 */
+    const W3 = -3, W4 = -4, W5 = -5;
+    const BOX_NAME = { [W3]: '상자 열기', [W4]: '똑같이 나누기', [W5]: '두 번에 풀기' };
+    const BOX_LEVELS = {
+      [W3]: [
+        { a: 2, x: 3, see: true },                    // x + 2 = 5 (상자 속이 보임)
+        { a: 1, x: 3 },                               // x + 1 = 4
+        { a: 3, x: 2 },                               // x + 3 = 5
+        { bx: 'right', a: 2, x: 4 },                  // 6 = x + 2
+        { a: 4, x: 5 },                               // x + 4 = 9
+        { bx: 'right', a: 3, x: 3 },                  // 6 = x + 3
+        { a: 3, x: 4, mode: 'plan' },                 // x + 3 = 7
+        { bx: 'right', a: 2, x: 5, mode: 'plan' },    // 7 = x + 2
+        { a: 5, x: 2, mode: 'plan' },                 // x + 5 = 7
+        { bx: 'right', a: 4, x: 4, mode: 'plan' }     // 8 = x + 4
+      ],
+      [W4]: [
+        { n: 2, x: 3, see: true, splitOpts: [2] },    // 2x = 6 (상자 속이 보임)
+        { n: 2, x: 4, splitOpts: [2] },               // 2x = 8
+        { n: 3, x: 2, splitOpts: [2, 3] },            // 3x = 6: 몇 대로 나눌지 고르기
+        { bx: 'right', n: 2, x: 5, splitOpts: [2, 5] },   // 10 = 2x
+        { n: 3, x: 3, splitOpts: [2, 3] },            // 3x = 9
+        { bx: 'right', n: 4, x: 2, splitOpts: [2, 4] },   // 8 = 4x (2대로 두 번 나눠도 됨)
+        { n: 2, x: 6, mode: 'plan' },                 // 2x = 12
+        { bx: 'right', n: 3, x: 4, mode: 'plan' },    // 12 = 3x
+        { n: 4, x: 3, mode: 'plan' },                 // 4x = 12
+        { bx: 'right', n: 5, x: 2, mode: 'plan' }     // 10 = 5x
+      ],
+      [W5]: [
+        { n: 2, a: 1, x: 3 },                         // 2x + 1 = 7
+        { n: 2, a: 2, x: 3 },                         // 2x + 2 = 8 (나누기를 먼저 해도 됨)
+        { n: 3, a: 1, x: 2 },                         // 3x + 1 = 7
+        { bx: 'right', n: 2, a: 3, x: 3 },            // 9 = 2x + 3
+        { n: 3, a: 2, x: 3 },                         // 3x + 2 = 11
+        { bx: 'right', n: 2, a: 4, x: 3 },            // 10 = 2x + 4
+        { n: 2, a: 3, x: 4, mode: 'plan' },           // 2x + 3 = 11
+        { bx: 'right', n: 3, a: 1, x: 3, mode: 'plan' },  // 10 = 3x + 1
+        { n: 2, a: 5, x: 3, mode: 'plan' },           // 2x + 5 = 11
+        { bx: 'right', n: 4, a: 2, x: 2, mode: 'plan' }   // 10 = 4x + 2
+      ]
+    };
+    const BOX_CHECKS = 3;
+    const uniq4 = (first, cands) => { const out = [first]; for (const c of cands) { if (out.length >= 4) break; if (c > 0 && c <= 20 && !out.includes(c)) out.push(c); } return out.sort((p, q) => p - q); };
     // 지금 접시의 모습. trial: 확인 문제에서 틀린 답을 "상자가 그만큼이라면"으로 보여 줄 때
     function w3Plates(w) {
-      const box = w.trial != null ? { x: 0, num: w.trial + w.A } : { x: 1, num: w.A }, other = { x: 0, num: w.Bn };
+      const box = w.trial != null ? { x: 0, num: w.trial * w.N + w.A } : { x: w.N, num: w.A }, other = { x: 0, num: w.Bn };
       return w.bx === 'left' ? { l: box, r: other } : { l: other, r: box };
     }
-    const w3Label = w => w.lv == null ? '상자 열기 · 자유 놀이' : (w.check ? `확인 문제 ${w.lv - W3_LEVELS.length + 1}/${W3_CHECKS}` : `상자 열기 ${w.lv + 1}/${W3_LEVELS.length}`);
-    function newW3Game(lv, prev) {
-      const fixed = lv != null && lv < W3_LEVELS.length, check = lv != null && lv >= W3_LEVELS.length && lv < W3_COUNT;
-      let src = fixed ? W3_LEVELS[lv] : null;
-      if (!src) for (let k = 0; k < 12; k++) {
-        const a = rand(1, 5), x = rand(1, 5);
-        src = { bx: rand(0, 1) ? 'left' : 'right', a, x, mode: check ? 'check' : 'plan' };
-        if (!prev || prev.a !== a || prev.x !== x) break;
+    const w3Label = w => { const nm = BOX_NAME[w.world], L = BOX_LEVELS[w.world].length; return w.lv == null ? `${nm} · 자유 놀이` : (w.check ? `확인 문제 ${w.lv - L + 1}/${BOX_CHECKS}` : `${nm} ${w.lv + 1}/${L}`); };
+    function randBox(world, prev) {
+      let src;
+      for (let k = 0; k < 12; k++) {
+        const n = world === W3 ? 1 : (world === W4 ? rand(2, 4) : rand(2, 3));
+        const x = world === W3 ? rand(1, 5) : (world === W4 ? rand(1, Math.floor(12 / n)) : rand(1, 3));
+        const a = world === W4 ? 0 : (world === W3 ? rand(1, 5) : rand(1, 4));
+        src = { bx: rand(0, 1) ? 'left' : 'right', n, a, x };
+        if (!prev || prev.a !== a || prev.x !== x || prev.n !== n) break;
       }
-      const b = src.a + src.x;
-      const w3 = { ...src, mode: src.mode || 'tap', b, lv: fixed || check ? lv : null, check, A: src.a, Bn: b, phase: check ? 'ask' : 'work', misses: 0, done: false,
-        tried: [], triedX: [], attempt: null, trial: null, touched: false,
-        planOpts: uniq4(src.a, [b, src.x, src.a + 1, src.a - 1, src.a + 2]),            // b: "오른쪽 숫자만큼", x: 답과 헷갈림
-        xOpts: uniq4(src.x, [b, src.a + b, src.a, src.x + 1, src.x - 1, src.x + 2]) };  // b: 그냥 오른쪽 숫자, a + b: 전부 더하기
+      return src;
+    }
+    function newBoxGame(world, lv, prev) {
+      const levels = BOX_LEVELS[world], fixed = lv != null && lv < levels.length, check = lv != null && lv >= levels.length && lv < levels.length + BOX_CHECKS;
+      const src = { bx: 'left', n: 1, a: 0, ...(fixed ? levels[lv] : randBox(world, prev)) };
+      const b = src.n * src.x + src.a, mode = check ? 'check' : (fixed ? (src.mode || 'tap') : 'plan');
+      const sp = [src.n]; for (const m of [2, 3, 4, 5]) { if (sp.length >= 2) break; if (!sp.includes(m)) sp.push(m); }
+      const w3 = { ...src, world, mode, b, lv: fixed || check ? lv : null, check, N: src.n, A: src.a, Bn: b, groups: 1, splitShow: null, planned: false,
+        phase: check ? 'ask' : 'work', misses: 0, done: false, tried: [], triedS: [], triedX: [], attempt: null, trial: null, touched: false,
+        planOpts: src.a > 0 ? uniq4(src.a, [b, src.x, src.a + 1, src.a - 1, src.a + 2]) : [],                 // b: "반대쪽 숫자만큼", x: 답과 헷갈림
+        splitOpts: src.n > 1 ? (src.splitOpts || sp.sort((p, q) => p - q)) : [],
+        xOpts: uniq4(src.x, [b, b - src.a, b - src.a - src.n, b - src.n, src.n, src.x + 1, src.x - 1, src.x + 2]) };   // b - a - n: 나누지 않고 빼기
       const pl = w3Plates(w3);
-      const base = newGame(W3, 0, { l: pl.l, r: pl.r, secret: src.x }, false, 2);
+      const base = newGame(world, 0, { l: pl.l, r: pl.r, secret: src.x }, false, 2);
       return { ...base, w3, log: [{ action: w3Label(w3), eq: eqText(pl.l, pl.r, src.x) }] };
+    }
+
+    /* 월드 6 "식으로 풀기": 저울 대신 식을 한 줄씩 고쳐 쓴다
+       scale: always → 저울이 옆에서 같이 움직임 / after → 한 줄 풀 때마다 잠깐 확인 / never → 저울 없음(틀렸을 때만 보여 줌) */
+    const W6 = -6;
+    const W6_LEVELS = [
+      { n: 1, a: 3, x: 4, scale: 'always' },                // x + 3 = 7
+      { bx: 'right', n: 1, a: 5, x: 2, scale: 'always' },   // 7 = x + 5
+      { n: 2, a: 0, x: 4, scale: 'always' },                // 2x = 8
+      { n: 3, a: 0, x: 3, scale: 'always' },                // 3x = 9
+      { n: 2, a: 1, x: 3, scale: 'always' },                // 2x + 1 = 7
+      { n: 2, a: 3, x: 2, scale: 'after' },                 // 2x + 3 = 7
+      { bx: 'right', n: 3, a: 2, x: 2, scale: 'after' },    // 8 = 3x + 2
+      { n: 1, a: 6, x: 5, scale: 'never' },                 // x + 6 = 11
+      { n: 4, a: 0, x: 3, scale: 'never' },                 // 4x = 12
+      { n: 2, a: 5, x: 4, scale: 'never' },                 // 2x + 5 = 13
+      { n: 3, a: 4, x: 5, scale: 'never' },                 // 3x + 4 = 19
+      { bx: 'right', n: 5, a: 2, x: 2, scale: 'never' }     // 12 = 5x + 2
+    ];
+    const W6_CHECKS = 3, W6_COUNT = W6_LEVELS.length + W6_CHECKS;
+    const ro = n => [0, 3, 6].includes(Math.abs(n) % 10) ? '으로' : '로';      // 2로, 3으로
+    const w6Plates = w => { const v = w.trial || w, box = { x: v.N, num: v.A }, other = { x: 0, num: v.Bn }; return w.bx === 'left' ? { l: box, r: other } : { l: other, r: box }; };
+    // 지금 식에서 고를 수 있는 조작들: 맞는 것과, 학생들이 흔히 하는 틀린 것을 섞는다
+    function w6Opts(w) {
+      const { N, A, Bn } = w, o = [];
+      if (A > 0) o.push({ id: 'sub', ok: true, label: `양쪽에서 ${A} 빼기` });
+      if (N > 1) o.push(A % N === 0 && Bn % N === 0 ? { id: 'div', ok: true, label: `양쪽을 ${N}${ro(N)} 나누기` }
+        : { id: 'div', ok: false, label: `양쪽을 ${N}${ro(N)} 나누기`, why: `지금은 ${N}${ro(N)} 똑같이 나눌 수 없어요. 먼저 x 옆의 수를 없애요.` });
+      if (A > 0) o.push({ id: 'subOne', ok: false, label: `x 쪽에서만 ${A} 빼기`, why: '한쪽에서만 빼면 저울이 기울어요. = 가 깨져요.' });
+      if (N > 1 && A === 0) o.push({ id: 'subN', ok: false, label: `양쪽에서 ${N} 빼기`, why: `${N}x 는 x 가 ${N}개라는 뜻이에요. 빼지 말고 나눠야 해요.` });
+      if (A > 0 && Bn !== A) o.push({ id: 'subB', ok: false, label: `양쪽에서 ${Bn} 빼기`, why: `x 옆에는 ${A}만 있어요. ${A}만 빼면 돼요.` });
+      if (N === 1 && A > 0) o.push({ id: 'add', ok: false, label: `양쪽에 ${A} 더하기`, why: 'x 옆의 수가 더 커져요. 없애려면 빼야 해요.' });
+      if (N > 1 && A === 0 && Bn !== N) o.push({ id: 'divB', ok: false, label: `양쪽을 ${Bn}${ro(Bn)} 나누기`, why: `x 는 ${N}개예요. ${N}${ro(N)} 나눠야 x 1개가 돼요.` });
+      const out = o.slice(0, 4);
+      for (let i = out.length - 1; i > 0; i--) { const j = rand(0, i); [out[i], out[j]] = [out[j], out[i]]; }
+      return out;
+    }
+    const w6Label = w => w.lv == null ? '식으로 풀기 · 자유 놀이' : (w.check ? `확인 문제 ${w.lv - W6_LEVELS.length + 1}/${W6_CHECKS}` : `식으로 풀기 ${w.lv + 1}/${W6_LEVELS.length}`);
+    function newW6Game(lv, prev) {
+      const fixed = lv != null && lv < W6_LEVELS.length, check = lv != null && lv >= W6_LEVELS.length && lv < W6_COUNT;
+      let src = fixed ? W6_LEVELS[lv] : null;
+      if (!src) for (let k = 0; k < 12; k++) {
+        const n = rand(1, 4), a = n === 1 ? rand(1, 6) : rand(0, 5), x = rand(1, 5);
+        src = { bx: rand(0, 1) ? 'left' : 'right', n, a, x, scale: 'never' };
+        if (!prev || prev.a !== a || prev.x !== x || prev.n !== n) break;
+      }
+      const w6 = { bx: 'left', ...src, b: src.n * src.x + src.a, lv: fixed || check ? lv : null, check, N: src.n, A: src.a, Bn: src.n * src.x + src.a,
+        misses: 0, done: false, tried: [], why: null, peek: false, trial: null };
+      w6.opts = w6Opts(w6);
+      const pl = w6Plates(w6);
+      w6.lines = [{ eq: `${fmt(pl.l)} = ${fmt(pl.r)}`, note: null }];
+      const base = newGame(W6, 0, { l: pl.l, r: pl.r, secret: src.x }, false, 2);
+      return { ...base, w6, log: [{ action: w6Label(w6), eq: w6.lines[0].eq }] };
     }
 
     /* 월드 2 "상자 무게 재기": 모르는 것(상자)이 처음 나온다
@@ -779,14 +884,24 @@
     }
     const sign2 = (a, b) => a === b ? '=' : (a > b ? '>' : '<');
     const planTag = n => n > 0 ? '+' + n : (n < 0 ? '−' + (-n) : '그대로');
+    // 월드 등록부: 이름, 기록이 저장되는 곳, 칸 수, 확인 문제가 시작되는 칸, 문제 만드는 함수
+    const slots = n => Array.from({ length: n }, (_, i) => i);
+    const boxReg = wd => ({ name: BOX_NAME[wd], key: 'w' + (-wd) + 'Lv', count: BOX_LEVELS[wd].length + BOX_CHECKS, chk: BOX_LEVELS[wd].length, make: (lv, prev) => newBoxGame(wd, lv, prev) });
+    const REG = {
+      [EQ]: { name: '수평 만들기', key: 'eqLv', count: EQ_COUNT, chk: EQ_LEVELS.length, make: (lv, prev) => newEqGame(lv, prev) },
+      [W2]: { name: '상자 무게 재기', key: 'w2Lv', count: W2_LEVELS.length, chk: 99, make: (lv, prev) => newW2Game(lv, prev) },
+      [W3]: boxReg(W3), [W4]: boxReg(W4), [W5]: boxReg(W5),
+      [W6]: { name: '식으로 풀기', key: 'w6Lv', count: W6_COUNT, chk: W6_LEVELS.length, make: (lv, prev) => newW6Game(lv, prev) }
+    };
+    const LV_KEYS = Object.values(REG).map(r => r.key);
     // 첫 화면의 지도에 나오는 월드 목록 (soon: 아직 만드는 중)
     const WORLDS = [
       { id: EQ, name: '수평 만들기', sub: '= 는 양쪽이 같다는 뜻', key: 'eqLv', count: EQ_COUNT },
       { id: W2, name: '상자 무게 재기', sub: '상자는 추 몇 개만큼 무거울까', key: 'w2Lv', count: W2_LEVELS.length },
-      { id: W3, name: '상자 열기', sub: 'x + 3 = 7', key: 'w3Lv', count: W3_COUNT },
-      { name: '똑같이 나누기', sub: '2x = 6', soon: true },
-      { name: '두 번에 풀기', sub: '2x + 1 = 7', soon: true },
-      { name: '식으로 풀기', sub: '저울 없이', soon: true }
+      { id: W3, name: '상자 열기', sub: 'x + 3 = 7', key: 'w3Lv', count: REG[W3].count },
+      { id: W4, name: '똑같이 나누기', sub: '2x = 6', key: 'w4Lv', count: REG[W4].count },
+      { id: W5, name: '두 번에 풀기', sub: '2x + 1 = 7', key: 'w5Lv', count: REG[W5].count },
+      { id: W6, name: '식으로 풀기', sub: '저울 없이 한 줄씩', key: 'w6Lv', count: REG[W6].count }
     ];
 
     const eqLabel = eq => eq.lv == null ? '수평 만들기 · 자유 놀이' : (eq.check ? `확인 문제 ${eq.lv - EQ_LEVELS.length + 1}/${EQ_CHECKS}` : `수평 만들기 ${eq.lv + 1}/${EQ_LEVELS.length}`);
@@ -962,7 +1077,7 @@
       const [rv, setRv] = useState(null);                   // 성공 장면에서 지금 옮겨 적는 칸 번호             // 시범을 보여 줄 스테이지 번호
       const [showNote, setShowNote] = useState(false);
       // 처음 온 학생은 바로 1레벨부터, 해 본 적이 있으면 지도부터
-      const [view, setView] = useState(() => { const st = loadStore(); return !parseHash() && (Object.keys(st.eqLv || {}).length || Object.keys(st.w2Lv || {}).length || Object.keys(st.w3Lv || {}).length || Object.keys(st.solved || {}).length) ? 'map' : 'play'; });
+      const [view, setView] = useState(() => { const st = loadStore(); return !parseHash() && [...LV_KEYS, 'solved'].some(k => Object.keys(st[k] || {}).length) ? 'map' : 'play'; });
       const [form, setForm] = useState({ lx: 2, lnum: 1, rx: 0, x: 3 });
       const [shareLink, setShareLink] = useState('');
       const [box, setBox] = useState({ w: 700, h: 400 });   // 저울을 그릴 수 있는 실제 공간
@@ -1005,9 +1120,10 @@
       const solvedForm = (left.x === 1 && left.num === 0 && right.x === 0) || (right.x === 1 && right.num === 0 && left.x === 0);
       const isEq = g.stage === EQ && !!g.eq;
       const isW2 = g.stage === W2 && !!g.w2;
-      const isW3 = g.stage === W3 && !!g.w3;
-      const simple = isEq || isW2 || isW3;          // 새 방식(월드): 화면을 단순하게 쓴다
-      const mini = isEq ? g.eq : (isW2 ? g.w2 : (isW3 ? g.w3 : null));
+      const isW3 = (g.stage === W3 || g.stage === W4 || g.stage === W5) && !!g.w3;     // 상자 월드(3·4·5)
+      const isW6 = g.stage === W6 && !!g.w6;
+      const simple = isEq || isW2 || isW3 || isW6;          // 새 방식(월드): 화면을 단순하게 쓴다
+      const mini = isEq ? g.eq : (isW2 ? g.w2 : (isW3 ? g.w3 : (isW6 ? g.w6 : null)));
       const atGoal = !simple && !step && !multi && !animating && balanced && solvedForm;
       const awaiting = atGoal && !g.opened;        // x 상자 1개만 남음 → 값을 맞혀야 상자가 열린다
       const cleared = simple ? mini.done : !multi && !animating && (step ? step.check(left, right) : (atGoal && g.opened));
@@ -1017,7 +1133,7 @@
       const baseHelp = step ? 2 : (store.helpMode === 'full' ? 2 : (store.helpMode === 'none' ? 0 : g.autoHelp));
       const help = Math.min(2, baseHelp + g.hint);
       const earned = step ? 3 : isEq ? (g.eq.misses === 0 ? 3 : (g.eq.misses === 1 ? 2 : 1))
-        : isW3 ? (g.w3.misses === 0 ? 3 : (g.w3.misses === 1 ? 2 : 1))
+        : isW3 || isW6 ? (mini.misses === 0 ? 3 : (mini.misses === 1 ? 2 : 1))
         : isW2 ? (g.w2.plan ? (g.w2.misses === 0 ? 3 : (g.w2.misses === 1 ? 2 : 1)) : (g.w2.link ? starsFor(g.w2.tilts) : 3)) : Math.min(g.hintUsed ? 2 : 3, starsFor(g.tilts));
       const tools = {
         x: g.custom || g.stage >= 4,
@@ -1041,11 +1157,11 @@
       const goStage = id => { if (DEMOS[id] && !store.seen[id]) setIntro(id); startGameFor(id); };
       const closeIntro = () => { if (intro != null) setStore(s => ({ ...s, seen: { ...s.seen, [intro]: true } })); setIntro(null); };
       const startGameFor = id => startGame(id === EQ ? newEqGame(nextEqLv(store)) : id === 0 ? newGame(0, 0) : newGame(id, 0, makeProblem(id, null), false, autoHelpFor(id)));
-      const enterWorld = id => { startGame(id === EQ ? newEqGame(nextEqLv(store)) : id === W3 ? newW3Game(nextLv(W3_SLOTS, store.w3Lv)) : newW2Game(nextLv(W2_LEVELS, store.w2Lv))); setView('play'); };
-      const playLevel = i => startGame(isEq ? newEqGame(i, g.eq) : isW3 ? newW3Game(i, g.w3) : newW2Game(i, g.w2));
+      const enterWorld = id => { const r = REG[id]; startGame(r.make(nextLv(slots(r.count), store[r.key]))); setView('play'); };
+      const playLevel = i => startGame(REG[g.stage].make(i, mini));
       const newProblem = () => {
         if (simple) {     // 다음 레벨로. 마지막 레벨을 깨면 지도로 돌아간다
-          const total = isEq ? EQ_COUNT : isW3 ? W3_COUNT : W2_LEVELS.length;
+          const total = REG[g.stage].count;
           if (mini.lv != null && mini.lv + 1 >= total) { setView('map'); return playLevel(null); }
           return playLevel(mini.lv != null ? mini.lv + 1 : null);
         }
@@ -1104,7 +1220,7 @@
           if (!store.tut[g.tutIdx]) setStore(s => ({ ...s, stars: s.stars + 3, tut: { ...s.tut, [g.tutIdx]: true } }));
           return;
         }
-        if (simple && mini.lv != null) { const key = isEq ? 'eqLv' : isW3 ? 'w3Lv' : 'w2Lv', lv = mini.lv; setStore(s => ({ ...s, [key]: { ...s[key], [lv]: Math.max((s[key] || {})[lv] || 0, earned) } })); }
+        if (simple && mini.lv != null) { const key = REG[g.stage].key, lv = mini.lv; setStore(s => ({ ...s, [key]: { ...s[key], [lv]: Math.max((s[key] || {})[lv] || 0, earned) } })); }
         const ev = [];
         if (g.challenge) { ev.push('challenger'); if (g.tilts <= g.challenge.t) ev.push('beat'); }
         if (!g.custom && !simple && baseHelp === 0 && !g.hintUsed) ev.push('solo');
@@ -1268,8 +1384,8 @@
       const eqShownSign = isEq ? (eqHide || eqCover ? '?' : eqNow.sign) : null;
       const eqSide = (side, base) => (side === 'left' ? g.eq.L : g.eq.R).map((t, i) => html`<span key=${i} class=${'tok' + (base == null ? '' : tk(base + i))}>${i > 0 ? ' + ' : ''}${g.eq.blank.side === side && g.eq.blank.idx === i ? html`<span class="blank-box">${g.eq.guess || '\u00a0'}</span>` : t}</span>`);
       const eqHl = isEq && g.eq.done && rv != null && rv < rvTotal && rv !== g.eq.L.length ? (rv < g.eq.L.length ? { side: 'left', gi: rv } : { side: 'right', gi: rv - g.eq.L.length - 1 }) : null;
-      const lvList = isEq ? EQ_SLOTS : isW3 ? W3_SLOTS : W2_LEVELS, lvDone = (isEq ? store.eqLv : isW3 ? store.w3Lv : store.w2Lv) || {};
-      const chkFrom = isEq ? EQ_LEVELS.length : isW3 ? W3_LEVELS.length : 99;      // 이 칸부터는 "확인 문제"
+      const reg = simple ? REG[g.stage] : null, lvList = reg ? slots(reg.count) : [], lvDone = (reg && store[reg.key]) || {};
+      const chkFrom = reg ? reg.chk : 99;      // 이 칸부터는 "확인 문제"
       const lvOpen = nextLv(lvList, lvDone);     // 아직 못 깬 첫 레벨 (다 깼으면 null)
 
       /* ── 월드 2: 상자 무게 재기 ── */
@@ -1325,27 +1441,47 @@
         planTags: g.w2.phase === 'predict' && !g.w2.shown ? { left: w2TagFor('left'), right: w2TagFor('right') } : null
       };
 
-      /* ── 월드 3: 상자 열기 ── */
+      /* ── 상자 월드 (3·4·5) ── */
       const withW3 = (cur, w, logItem) => { const pl = w3Plates(w); return { ...cur, w3: w, left: pl.l, right: pl.r, log: logItem ? [...cur.log, logItem] : cur.log }; };
+      const w3Phase = w => (w.N === 1 && w.A === 0 ? 'ask' : 'work');      // 상자 1개만 남으면 "안에 몇 개?"를 묻는다
       const w3Step = d => {            // 양쪽에서 똑같이 하나 내리거나 올린다
-        if (!isW3 || g.w3.done || g.w3.mode !== 'tap' || g.w3.phase !== 'work') return;
-        if (d > 0 && g.w3.Bn >= 10) return fail('접시가 꽉 찼어요.');
+        if (!isW3 || g.w3.done || g.w3.mode !== 'tap' || g.w3.phase !== 'work' || g.w3.splitShow) return;
+        if (d > 0 && g.w3.Bn >= 12) return fail('접시가 꽉 찼어요.');
+        if (d < 0 && g.w3.A === 0) return;
         if (d < 0) SoundFX.float(); else SoundFX.drop();
         setMsg(null);
         setG(cur => {
           const w = cur.w3; if (!w || w.phase !== 'work') return cur;
-          const A = w.A + d, Bn = w.Bn + d; if (A < 0 || Bn < 0 || Bn > 10) return cur;
-          const n = { ...w, A, Bn, touched: true, phase: A === 0 ? 'ask' : 'work' }, pl = w3Plates(n);
-          return withW3(cur, n, A === 0 ? { action: `양쪽에서 ${w.a}개 내리기`, eq: eqText(pl.l, pl.r, w.x) } : null);
+          const A = w.A + d, Bn = w.Bn + d; if (A < 0 || Bn < 0 || Bn > 12) return cur;
+          const n = { ...w, A, Bn, touched: true }; n.phase = w3Phase(n);
+          const pl = w3Plates(n);
+          return withW3(cur, n, A === 0 ? { action: '양쪽에서 똑같이 내리기', eq: eqText(pl.l, pl.r, w.x) } : null);
         });
       };
+      const w3Split = m => {           // 저울 m대로 똑같이 나눈다
+        if (!isW3 || g.w3.done || g.w3.phase !== 'work' || g.w3.splitShow || g.w3.attempt != null || g.w3.triedS.includes(m)) return;
+        const w0 = g.w3, pid = g.pid;
+        setMsg(null);
+        const bad = w0.N % m ? `상자 ${w0.N}개는 저울 ${m}대에 똑같이 나눌 수 없어요.`
+          : (w0.A % m ? `상자 옆의 추 ${w0.A}개는 저울 ${m}대에 똑같이 나눌 수 없어요. 먼저 내려 보세요.`
+          : (w0.Bn % m ? `추 ${w0.Bn}개는 저울 ${m}대에 똑같이 나눌 수 없어요.` : null));
+        if (bad) { SoundFX.error(); say(bad); setG(cur => withW3(cur, { ...cur.w3, misses: cur.w3.misses + 1, triedS: [...cur.w3.triedS, m], touched: true })); return; }
+        SoundFX.magic();
+        setG(cur => {
+          const w = cur.w3, n = { ...w, N: w.N / m, A: w.A / m, Bn: w.Bn / m, groups: w.groups * m, splitShow: m, planned: true, touched: true, triedS: [] };
+          n.phase = w3Phase(n);
+          const pl = w3Plates(n);
+          return withW3(cur, n, { action: `저울 ${m}대로 똑같이 나누기 (÷${m})`, eq: eqText(pl.l, pl.r, w.x) });
+        });
+        setTimeout(() => setG(cur => cur.pid !== pid || !cur.w3 ? cur : { ...cur, w3: { ...cur.w3, splitShow: null } }), 1700);
+      };
       const w3Plan = n => {            // 식만 보고 "몇 개씩 내릴지" 고른다
-        if (!isW3 || g.w3.mode !== 'plan' || g.w3.phase !== 'work' || g.w3.attempt != null || g.w3.tried.includes(n)) return;
+        if (!isW3 || g.w3.mode !== 'plan' || g.w3.phase !== 'work' || g.w3.attempt != null || g.w3.A === 0 || g.w3.tried.includes(n)) return;
         const w0 = g.w3, pid = g.pid;
         setMsg(null);
         if (n === w0.a) {
           SoundFX.float();
-          setG(cur => { const w = { ...cur.w3, A: 0, Bn: cur.w3.b - n, phase: 'ask', touched: true }, pl = w3Plates(w); return withW3(cur, w, { action: `양쪽에서 ${n}개 내리기`, eq: eqText(pl.l, pl.r, w.x) }); });
+          setG(cur => { const w = { ...cur.w3, A: 0, Bn: cur.w3.b - n, planned: true, touched: true }; w.phase = w3Phase(w); const pl = w3Plates(w); return withW3(cur, w, { action: `양쪽에서 ${n}개 내리기`, eq: eqText(pl.l, pl.r, w.x) }); });
           return;
         }
         SoundFX.error();
@@ -1357,27 +1493,65 @@
         if (!isW3 || g.w3.done || g.w3.phase !== 'ask' || g.w3.trial != null || g.w3.triedX.includes(n)) return;
         const w0 = g.w3, pid = g.pid;
         setMsg(null);
-        if (n === w0.x) { SoundFX.magic(); setG(cur => withW3(cur, { ...cur.w3, A: 0, Bn: cur.w3.x, done: true }, { action: '상자 열기', eq: `x = ${n}` })); return; }
+        if (n === w0.x) { SoundFX.magic(); setG(cur => withW3(cur, { ...cur.w3, N: 1, A: 0, Bn: cur.w3.x, splitShow: null, done: true }, { action: '상자 열기', eq: `x = ${n}` })); return; }
         SoundFX.error();
         setG(cur => withW3(cur, { ...cur.w3, misses: cur.w3.misses + 1, triedX: [...cur.w3.triedX, n], trial: cur.w3.check ? n : null }));
         if (w0.check) setTimeout(() => setG(cur => cur.pid !== pid || !cur.w3 || cur.w3.done ? cur : withW3(cur, { ...cur.w3, trial: null })), 1900);
         else say(`상자 안이 ${n}개라면 수평일 수 없어요. 반대쪽 접시를 세어 보세요.`);
       };
-      const w3Retry = () => { SoundFX.float(); setG(cur => !cur.w3 || cur.w3.done || cur.w3.mode !== 'tap' ? cur : withW3(cur, { ...cur.w3, A: cur.w3.a, Bn: cur.w3.b, phase: 'work' })); };
-      const w3Cover = isW3 && g.w3.mode === 'plan' && g.w3.phase === 'work' && g.w3.attempt == null;     // 식 먼저: 접시가 가려져 있다
-      const w3Hide = isW3 && g.w3.check && g.w3.trial == null && !g.w3.done;                              // 확인 문제: 저울이 없다
+      const w3Retry = () => { SoundFX.float(); setMsg(null); setG(cur => !cur.w3 || cur.w3.done || cur.w3.mode !== 'tap' ? cur : withW3(cur, { ...cur.w3, N: cur.w3.n, A: cur.w3.a, Bn: cur.w3.b, groups: 1, splitShow: null, triedS: [], phase: 'work' })); };
+      const w3Cover = isW3 && g.w3.mode === 'plan' && g.w3.phase === 'work' && g.w3.attempt == null && !g.w3.planned;     // 식 먼저: 접시가 가려져 있다
+      const w3Hide = isW3 && g.w3.check && g.w3.trial == null && !g.w3.done;                                               // 확인 문제: 저울이 없다
       const w3Sign = isW3 ? cmp(left, right, secret) : null;      // 가려져 있어도 식은 참이므로 = 그대로
       const w3ClearText = isW3 ? `상자를 열었어요! x = ${g.w3.x}` : '';
-      const w3Why = isW3 ? `${fmt(g.init.l)} = ${fmt(g.init.r)} → 양쪽에서 ${g.w3.a}개 내리기 → x = ${g.w3.x}` : '';
-      // 저울에 넘길 월드 3 전용 설정 (기본 설정을 덮어쓴다)
+      const w3Why = !isW3 ? '' : [`${fmt(g.init.l)} = ${fmt(g.init.r)}`, ...(g.w3.a > 0 ? [`양쪽에서 ${g.w3.a}개 내리기`] : []), ...(g.w3.n > 1 ? [`저울 ${g.w3.n}대로 나누기`] : []), `x = ${g.w3.x}`].join(' → ');
+      const w3TrialExpr = isW3 && g.w3.trial != null ? (g.w3.n > 1 ? `${g.w3.n} × ${g.w3.trial}` : String(g.w3.trial)) + (g.w3.a > 0 ? ` + ${g.w3.a}` : '') : '';
+      const w3Other = isW3 ? (g.w3.bx === 'left' ? 'right' : 'left') : null;
+      // 저울에 넘길 상자 월드 전용 설정 (기본 설정을 덮어쓴다)
       const w3Sv = !isW3 ? {} : {
         tilt: w3Cover ? 0 : tiltOf(left, right, secret), sign: w3Sign, cover: w3Cover, cleared: g.w3.done,
         lock: g.w3.trial != null ? null : (g.w3.phase === 'ask' ? 'open' : 'closed'), seeBox: g.w3.see ? g.w3.x : null,
-        exprTags: g.w3.trial != null ? { [g.w3.bx]: `${g.w3.trial} + ${g.w3.a}`, [g.w3.bx === 'left' ? 'right' : 'left']: String(g.w3.b) } : { left: fmt(left), right: fmt(right) },
-        groups: g.w3.trial != null ? { [g.w3.bx]: [g.w3.trial, g.w3.a], [g.w3.bx === 'left' ? 'right' : 'left']: [g.w3.b] } : null,
+        exprTags: g.w3.trial != null ? { [g.w3.bx]: w3TrialExpr, [w3Other]: String(g.w3.b) } : { left: fmt(left), right: fmt(right) },
+        groups: g.w3.trial != null ? { [g.w3.bx]: [g.w3.trial * g.w3.n, g.w3.a], [w3Other]: [g.w3.b] } : null,
         mine: g.w3.trial != null ? { side: g.w3.bx, idx: 0 } : null
       };
-      const miniClearText = isEq ? eqClearText : isW3 ? w3ClearText : w2ClearText, miniWhy = isEq ? eqWhy : isW3 ? w3Why : w2Why;
+      const w3MiniF = (() => {       // 나눈 직후 잠깐 보여 주는 작은 저울들의 크기
+        if (!isW3 || !g.w3.splitShow) return 0.3;
+        const m = g.w3.splitShow, cols = box.w < 560 ? Math.min(m, 2) : Math.min(m, 3), rows = Math.ceil(m / cols);
+        return clamp(Math.min(((box.w - 10 * (cols - 1) - 8) / cols - 26) / BASE_W, ((box.h - 20) / rows - 28) / (BASE_H - MINI_CROP)), 0.18, 0.55);
+      })();
+
+      /* ── 월드 6: 식으로 풀기 ── */
+      const withW6 = (cur, w, logItem) => { const pl = w6Plates(w); return { ...cur, w6: w, left: pl.l, right: pl.r, log: logItem ? [...cur.log, logItem] : cur.log }; };
+      const w6Choose = id => {         // 식에 할 조작을 고른다
+        if (!isW6 || g.w6.done || g.w6.trial || g.w6.tried.includes(id)) return;
+        const w0 = g.w6, o = w0.opts.find(v => v.id === id), pid = g.pid;
+        if (!o) return;
+        if (o.ok) {
+          SoundFX.drop();
+          setG(cur => {
+            const w = cur.w6; if (!w || w.done) return cur;
+            let N = w.N, A = w.A, Bn = w.Bn, note;
+            if (id === 'sub') { note = `양쪽 − ${A}`; Bn -= A; A = 0; } else { note = `양쪽 ÷ ${N}`; A /= N; Bn /= N; N = 1; }
+            const n = { ...w, N, A, Bn, tried: [], why: null, trial: null, peek: w.scale === 'after', done: N === 1 && A === 0 };
+            n.opts = n.done ? [] : w6Opts(n);
+            const pl = w6Plates(n), eq = `${fmt(pl.l)} = ${fmt(pl.r)}`;
+            n.lines = [...w.lines, { eq, note }];
+            return withW6(cur, n, { action: o.label, eq });
+          });
+          if (w0.scale === 'after') setTimeout(() => setG(cur => cur.pid !== pid || !cur.w6 || cur.w6.done ? cur : { ...cur, w6: { ...cur.w6, peek: false } }), 1800);
+          return;
+        }
+        SoundFX.error();
+        const showTilt = id === 'subOne' && w0.Bn <= 12;       // 한쪽만 빼면 어떻게 되는지 저울로 보여 준다
+        setG(cur => withW6(cur, { ...cur.w6, misses: cur.w6.misses + 1, tried: [...cur.w6.tried, id], why: o.why, trial: showTilt ? { N: cur.w6.N, A: 0, Bn: cur.w6.Bn } : null }));
+        if (showTilt) setTimeout(() => setG(cur => cur.pid !== pid || !cur.w6 || !cur.w6.trial ? cur : withW6(cur, { ...cur.w6, trial: null })), 2000);
+      };
+      const w6Show = isW6 && g.w6.b <= 12 && (g.w6.scale === 'always' || g.w6.peek || !!g.w6.trial || (g.w6.done && g.w6.scale !== 'never'));
+      const w6F = isW6 ? clamp(Math.min(box.w / (BASE_W + 20), (box.h - 30 - (g.w6.lines.length + (g.w6.done ? 1 : 0)) * 50) / (BASE_H - MINI_CROP)), 0.2, 0.7) : 0.4;
+      const w6ClearText = isW6 ? `풀었어요! x = ${g.w6.x}` : '', w6Why = isW6 ? `검산: ${checkText}` : '';
+
+      const miniClearText = isEq ? eqClearText : isW3 ? w3ClearText : isW6 ? w6ClearText : w2ClearText, miniWhy = isEq ? eqWhy : isW3 ? w3Why : isW6 ? w6Why : w2Why;
 
       /* ── 나눠 담기 (등식의 성질 4) ── */
       const scales = multi ? multi.scales : null;
@@ -1442,15 +1616,24 @@
           if (g.eq.mode === 'pick' && g.eq.guess !== 0) return { kind: 'warn', badge, title: `${eqNow.sign === '>' ? '왼쪽' : '오른쪽'}이 더 무거워요!`, sub: `왼쪽 ${eqNow.a}, 오른쪽 ${eqNow.b}` };
           return { kind: 'tutorial', badge, title: g.eq.mode === 'tap' ? '저울을 수평으로 만들어요.' : (g.eq.check ? '저울 없이, 식만 보고 ▢ 를 골라요.' : '식을 보고 ▢ 에 올릴 추를 골라요.'), sub: null };
         }
+        if (isW6) {
+          const w = g.w6, badge = w6Label(w);
+          if (w.done) return { kind: '', badge, title: w6ClearText, sub: w6Why };
+          if (w.why) return { kind: 'warn', badge, title: w.why, sub: null };
+          return { kind: 'tutorial', badge, title: '무엇을 하면 x 만 남을까요?', sub: w.scale === 'never' && w.lines.length === 1 ? '이제 저울 없이 풀어요. 틀리면 저울이 알려 줘요.' : (w.scale === 'after' && w.lines.length === 1 ? '저울은 한 줄 풀 때마다 잠깐 확인만 해 줘요.' : null) };
+        }
         if (isW3) {
           const w = g.w3, badge = w3Label(w);
           if (w.done) return { kind: '', badge, title: w3ClearText, sub: w3Why };
-          if (w.trial != null) return { kind: 'warn', badge, title: `x 가 ${w.trial} 이면 수평이 아니에요.`, sub: `${w.trial} + ${w.a} = ${w.trial + w.a} ≠ ${w.b}` };
+          if (w.trial != null) return { kind: 'warn', badge, title: `x 가 ${w.trial} 이면 수평이 아니에요.`, sub: `${w3TrialExpr} = ${w.trial * w.n + w.a} ≠ ${w.b}` };
           if (w.attempt != null) return { kind: 'warn', badge, title: w.attempt > w.a ? `상자 쪽에는 추가 ${w.a}개뿐이에요.` : '상자 옆에 아직 추가 남았어요.', sub: null };
+          if (w.splitShow) return { kind: 'split', badge, title: `똑같은 저울이 ${w.splitShow}대 생겼어요!`, sub: '모두 똑같으니까 한 대만 보면 돼요.' };
           if (w.check) return { kind: 'tutorial', badge, title: '저울 없이, 식만 보고 x 를 골라요.', sub: null };
           if (w.phase === 'ask') return { kind: 'tutorial', badge, title: '상자만 남았어요! 상자 안에는 추가 몇 개일까요?', sub: null };
-          if (w.mode === 'plan') return { kind: 'tutorial', badge, title: '식을 보고, 양쪽에서 몇 개씩 내릴지 골라요.', sub: null };
-          return { kind: 'tutorial', badge, title: '양쪽에서 똑같이 내려서 상자만 남겨요.', sub: w.lv === 0 ? '이번엔 반대쪽 추가 미리 올려져 있어요.' : null };
+          if (w.mode === 'plan') return { kind: 'tutorial', badge, title: w.A > 0 ? '식을 보고, 양쪽에서 몇 개씩 내릴지 골라요.' : '식을 보고, 저울 몇 대로 나눌지 골라요.', sub: null };
+          if (w.A > 0 && w.N > 1) return { kind: 'tutorial', badge, title: '상자 옆의 추를 없애고, 똑같이 나눠서 상자 1개만 남겨요.', sub: null };
+          if (w.N > 1) return { kind: 'tutorial', badge, title: `상자가 ${w.N}개예요. 똑같이 나누면 상자 1개의 무게를 알 수 있어요.`, sub: null };
+          return { kind: 'tutorial', badge, title: '양쪽에서 똑같이 내려서 상자만 남겨요.', sub: w.world === W3 && w.lv === 0 ? '이번엔 반대쪽 추가 미리 올려져 있어요.' : null };
         }
         if (isW2) {
           const w = g.w2, badge = w2Label(w);
@@ -1492,7 +1675,7 @@
 
       // 목표 그림: 튜토리얼은 미션의 완성 모습, 방정식은 "x 상자 혼자 = 추 ?개"
       const goalPic = isEq ? (cleared ? null : { l: { x: 0, num: 2 }, r: { x: 0, num: 2 }, secret: 1, gift: false, level: true })
-        : isW2 && g.w2.plan ? null
+        : (isW2 && g.w2.plan) || isW6 ? null
         : multi || cleared ? null
         : step ? { ...step.goal, secret: step.secret, gift, level: false }
         : hasBoxes ? (Math.abs(left.x) >= Math.abs(right.x)
@@ -1550,7 +1733,7 @@
         catch (e) { say('이 브라우저에서는 복사를 지원하지 않아요.'); }
       };
       const resetRecords = () => {       // 기록을 모두 지우고 월드 1의 1레벨부터 다시
-        setStore(st => ({ stars: 0, streak: 0, solved: {}, tut: {}, badges: {}, seen: {}, eqLv: {}, w2Lv: {}, w3Lv: {}, name: st.name, muted: st.muted, helpMode: st.helpMode, openAll: st.openAll }));
+        setStore(st => ({ stars: 0, streak: 0, solved: {}, tut: {}, badges: {}, seen: {}, eqLv: {}, w2Lv: {}, w3Lv: {}, w4Lv: {}, w5Lv: {}, w6Lv: {}, name: st.name, muted: st.muted, helpMode: st.helpMode, openAll: st.openAll }));
         setModal(null); setAskReset(false); setBadgeToast(null);
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
         startGame(newEqGame(0)); setView('play');
@@ -1567,7 +1750,7 @@
             ${view === 'map' ? html`<div class="brand">양팔저울 방정식</div>` : html`
               <div class="head-left">
                 <button class="icon-btn" onClick=${() => setView('map')}>◂ 지도</button>
-                <div class="brand">${isEq ? '수평 만들기' : isW2 ? '상자 무게 재기' : isW3 ? '상자 열기' : '방정식 연습'}</div>
+                <div class="brand">${simple ? REG[g.stage].name : '방정식 연습'}</div>
               </div>`}
             ${view !== 'map' && !simple && html`
               <nav class="stage-nav" aria-label="스테이지 선택">
@@ -1604,11 +1787,10 @@
                     </button>`;
                 })}
               </div>
-              <button class="legacy-link" onClick=${() => { goStage(1); setView('play'); }}>방정식 연습으로 가기 (예전 방식: x + 3 = 7, 2x = 6 …)</button>
             </div>`}
 
           <div class=${'main-workspace' + (simple ? ' simple' : '') + (view === 'map' ? ' off' : '')}>
-            <main class="canvas-section">
+            <main class=${'canvas-section' + (isW6 ? ' w6mode' : '')}>
               <div class="canvas-hud">
                 <div class=${'goal-guide-card ' + (guide.kind === 'tutorial' ? 'tutorial-card' : guide.kind === 'split' ? 'split-card' : guide.kind === 'warn' ? 'warn-card' : guide.kind === 'solo' ? 'solo-card' : '')} aria-live="polite">
                   <div class="goal-text">
@@ -1650,6 +1832,7 @@
                   <button class=${'lv free' + (mini.lv == null ? ' on' : '')} disabled=${!store.openAll && lvOpen != null} aria-label="자유 놀이" onClick=${() => playLevel(null)}>∞</button>
                 </div>`}
               <div class="scale-stage-center" ref=${stageRef}>
+                ${isW3 && g.w3.groups > 1 && !g.w3.splitShow && !w3Hide && html`<div class="split-note">똑같은 저울 ${g.w3.groups}대 중 1대</div>`}
                 ${cleared && !revealing && html`
                   <div class="clear-banner" role="status">
                     <div class="banner-stars" aria-label=${'별 ' + earned + '개'}>${starRow(earned)}</div>
@@ -1683,6 +1866,25 @@
                   <div class="eq-only">
                     <div class="eq-only-eq"><span>${fmt(g.init.l)}</span><span class="eqs">=</span><span>${fmt(g.init.r)}</span></div>
                   </div>
+                ` : isW6 ? html`
+                  <div class=${'w6' + (g.w6.done ? ' done' : '')}>
+                    <div class="sheet" aria-live="polite">
+                      ${g.w6.lines.map((ln, i) => html`
+                        <div key=${i} class=${'ln' + (i === g.w6.lines.length - 1 && !g.w6.done ? ' cur' : '')}>
+                          <span class="e">${ln.eq}</span>${ln.note && html`<span class="nt">${ln.note}</span>`}
+                        </div>`)}
+                      ${g.w6.done && html`<div class="ln chk"><span class="e">${checkText}</span><span class="nt">검산</span></div>`}
+                    </div>
+                    ${w6Show && html`<${ScaleView} left=${left} right=${right} secret=${secret} tilt=${tiltOf(left, right, secret)} sign=${cmp(left, right, secret)}
+                      lock=${g.w6.done || g.w6.trial ? null : 'closed'} cleared=${g.w6.done} scale=${w6F} crop=${MINI_CROP} mark=${false} />`}
+                  </div>
+                ` : isW3 && g.w3.splitShow ? html`
+                  <div class="mini-scales-container split-show">
+                    ${slots(g.w3.splitShow).map(i => html`
+                      <div key=${i} class="mini-scale-card equal-ready">
+                        <${ScaleView} left=${left} right=${right} secret=${secret} tilt=${0} sign=${null} lock=${g.w3.phase === 'ask' ? 'open' : 'closed'} scale=${w3MiniF} crop=${MINI_CROP} mark=${false} />
+                      </div>`)}
+                  </div>
                 ` : !multi ? html`
                   <${ScaleView} left=${left} right=${right} secret=${secret} tilt=${eqCover ? 0 : tiltOf(left, right, secret)}
                     held=${isEq && g.eq.held} groups=${isEq ? { left: eqTerms(g.eq, 'left'), right: eqTerms(g.eq, 'right') } : null} mine=${isEq ? g.eq.blank : null} sign=${isEq ? eqShownSign : null} cover=${eqCover} hl=${eqHl}
@@ -1713,7 +1915,7 @@
                   </div>`}
               </div>
 
-              <div class="floating-dock" role="toolbar" aria-label="조작 도구">
+              <div class="floating-dock" role="toolbar" aria-label="조작 도구" style=${isW6 && g.w6.done && g.w6.lv != null ? 'display:none' : null}>
                 ${isEq && html`
                   ${g.eq.mode === 'tap' ? html`
                     <div class="dock-section">
@@ -1728,6 +1930,12 @@
                     ${g.eq.mode === 'tap' && html`<button class="dock-btn d-util" disabled=${g.eq.done} onClick=${eqRetry}>처음으로</button>`}
                     ${g.eq.lv == null && html`<button class="dock-btn d-util" onClick=${newProblem}>새 문제</button>`}
                   </div>`}
+                ${isW6 && html`
+                  <div class="dock-section opt-list">
+                    ${g.w6.opts.map(o => html`
+                      <button key=${o.id} class="dock-btn tray-btn opt d-light" disabled=${g.w6.done || !!g.w6.trial || g.w6.tried.includes(o.id)} onClick=${() => w6Choose(o.id)}>${o.label}</button>`)}
+                  </div>
+                  ${g.w6.lv == null && html`<div class="dock-section"><button class="dock-btn d-util" onClick=${newProblem}>새 문제</button></div>`}`}
                 ${isW3 && (g.w3.phase === 'ask' ? html`
                   <div class="dock-section">
                     <span class="dock-label">${g.w3.check ? 'x 는?' : '상자 안에는 추가'}</span>
@@ -1736,17 +1944,28 @@
                   </div>
                   ${g.w3.lv == null && html`<div class="dock-section"><button class="dock-btn d-util" onClick=${newProblem}>새 문제</button></div>`}
                 ` : g.w3.mode === 'plan' ? html`
-                  <div class="dock-section">
-                    <span class="dock-label">양쪽에서 몇 개씩?</span>
-                    ${g.w3.planOpts.map(n => html`
-                      <button key=${n} class="dock-btn tray-btn pick d-neg" aria-label=${`양쪽에서 ${n}개 내리기`} disabled=${g.w3.attempt != null || g.w3.tried.includes(n)} onClick=${() => w3Plan(n)}><span class="num">−${n}</span></button>`)}
-                  </div>
+                  ${g.w3.A > 0 ? html`
+                    <div class="dock-section">
+                      <span class="dock-label">양쪽에서 몇 개씩?</span>
+                      ${g.w3.planOpts.map(n => html`
+                        <button key=${n} class="dock-btn tray-btn pick d-neg" aria-label=${`양쪽에서 ${n}개 내리기`} disabled=${g.w3.attempt != null || g.w3.tried.includes(n)} onClick=${() => w3Plan(n)}><span class="num">−${n}</span></button>`)}
+                    </div>` : html`
+                    <div class="dock-section">
+                      <span class="dock-label">저울 몇 대로 나눌까요?</span>
+                      ${g.w3.splitOpts.map(m => html`
+                        <button key=${m} class="dock-btn tray-btn pick d-div" aria-label=${`저울 ${m}대로 나누기`} disabled=${!!g.w3.splitShow || g.w3.triedS.includes(m)} onClick=${() => w3Split(m)}><span class="num">${m}대</span></button>`)}
+                    </div>`}
                   ${g.w3.lv == null && html`<div class="dock-section"><button class="dock-btn d-util" onClick=${newProblem}>새 문제</button></div>`}
                 ` : html`
-                  <div class="dock-section">
-                    <button class=${'dock-btn tray-btn d-neg' + (!g.w3.touched ? ' nudge' : '')} aria-label="양쪽에서 1개씩 내리기" disabled=${g.w3.A === 0} onClick=${() => w3Step(-1)}>양쪽에서 내리기</button>
-                    <button class="dock-btn tray-btn d-pos" aria-label="양쪽에 1개씩 올리기" onClick=${() => w3Step(1)}>양쪽에 올리기</button>
-                  </div>
+                  ${g.w3.a > 0 && html`
+                    <div class="dock-section">
+                      <button class=${'dock-btn tray-btn d-neg' + (!g.w3.touched ? ' nudge' : '')} aria-label="양쪽에서 1개씩 내리기" disabled=${g.w3.A === 0 || !!g.w3.splitShow} onClick=${() => w3Step(-1)}>양쪽에서 내리기</button>
+                    </div>`}
+                  ${g.w3.n > 1 && html`
+                    <div class="dock-section">
+                      ${g.w3.splitOpts.map((m, k) => html`
+                        <button key=${m} class=${'dock-btn tray-btn d-div' + (g.w3.a === 0 && !g.w3.touched && k === 0 ? ' nudge' : '')} aria-label=${`저울 ${m}대로 나누기`} disabled=${g.w3.N === 1 || !!g.w3.splitShow || g.w3.triedS.includes(m)} onClick=${() => w3Split(m)}>저울 ${m}대로 나누기</button>`)}
+                    </div>`}
                   <div class="dock-section"><button class="dock-btn d-util" onClick=${w3Retry}>처음으로</button></div>`)}
                 ${isW2 && (g.w2.phase === 'predict' ? html`
                   <div class="dock-section">
@@ -1938,6 +2157,7 @@
                 </div>
                 <div class="menu-small">
                   <button onClick=${() => { setShareLink(''); setModal('custom'); setView('play'); }}>문제 만들기</button>
+                  <button onClick=${() => { setModal(null); goStage(1); setView('play'); }}>예전 방식 연습</button>
                   <button aria-pressed=${!!store.openAll} onClick=${() => setStore(st => ({ ...st, openAll: !st.openAll }))}>${store.openAll ? '레벨 잠그기' : '모든 레벨 열기'}</button>
                   <button disabled=${view === 'map' || simple || !!step || !cleared} title="방정식 연습에서 문제를 푼 직후에 보낼 수 있어요" onClick=${() => { setChallengeLink(''); setModal('challenge'); }}>도전장 보내기</button>
                 </div>
