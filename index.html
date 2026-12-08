@@ -2,1518 +2,1141 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>중1 수학: 양팔저울 방정식 마스터</title>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
-  
+  <!--
+    ⚖️ 양팔저울 방정식 (v2)
+    - 이 파일 하나로 동작합니다. 인터넷 CDN·빌드 과정이 필요 없습니다.
+    - 화면 라이브러리(Preact + htm, MIT 라이선스)는 아래 <script id="lib"> 한 줄에 들어 있습니다.
+    - 고칠 곳 찾기:  [문제·미션 데이터] → TUTORIAL / STAGES / makeProblem
+                    [화면]            → App 함수의 return html`...`
+  -->
   <style>
-    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', Roboto, sans-serif;
       background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
       color: #1e293b; overflow: hidden;
     }
+    button { font-family: inherit; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #38bdf8; outline-offset: 2px; }
     #root {
-      width: 100%; height: 100%;
+      width: 100%; height: 100vh; height: 100dvh;
       display: flex; justify-content: center; align-items: center; padding: 12px;
     }
 
     .game-window {
-      width: 100%; max-width: 1280px; height: 100%; max-height: 860px;
+      width: 100%; max-width: 1280px; height: 100%; max-height: 880px;
       background: #f8fafc; border-radius: 22px;
       box-shadow: 0 25px 60px rgba(0,0,0,0.45), 0 0 0 3px rgba(255,255,255,0.1);
       display: flex; flex-direction: column; overflow: hidden; position: relative;
     }
 
-    /* 1. 상단 헤더 바 */
+    /* 1. 상단 헤더 */
     .header-bar {
       background: #0f172a; color: white;
       display: flex; justify-content: space-between; align-items: center;
       padding: 8px 16px; flex-shrink: 0; gap: 8px; flex-wrap: wrap;
     }
     .brand { font-size: 1.05rem; font-weight: 900; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-    
-    .stage-nav {
-      display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none;
-      max-width: 100%; padding: 2px 0;
-    }
+    .stage-nav { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; max-width: 100%; padding: 2px 0; }
     .stage-nav::-webkit-scrollbar { display: none; }
     .stage-pill {
-      padding: 6px 11px; border-radius: 16px; border: 1px solid #334155;
+      padding: 7px 11px; border-radius: 16px; border: 1px solid #334155;
       background: #1e293b; color: #94a3b8; font-weight: 800; font-size: 0.78rem;
       cursor: pointer; transition: 0.2s; white-space: nowrap; flex-shrink: 0;
     }
+    .stage-pill .done { color: #4ade80; margin-left: 4px; font-size: 0.7rem; }
     .stage-pill.tutorial-pill { border-color: #f59e0b; color: #fcd34d; }
-    .stage-pill.active {
-      background: #3b82f6; color: white; border-color: #60a5fa;
-      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
-    }
-    .stage-pill.tutorial-pill.active {
-      background: #f59e0b; color: #0f172a; border-color: #fde047;
-      box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
-    }
+    .stage-pill.active { background: #3b82f6; color: white; border-color: #60a5fa; box-shadow: 0 0 10px rgba(59,130,246,0.5); }
+    .stage-pill.active .done { color: #bbf7d0; }
+    .stage-pill.tutorial-pill.active { background: #f59e0b; color: #0f172a; border-color: #fde047; box-shadow: 0 0 10px rgba(245,158,11,0.5); }
+    .stage-pill.tutorial-pill.active .done { color: #14532d; }
 
-    .header-stats { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 800; }
+    .header-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.82rem; font-weight: 800; }
     .stat-chip {
       background: #1e293b; padding: 5px 10px; border-radius: 12px;
       border: 1px solid #334155; display: flex; align-items: center; gap: 4px; white-space: nowrap;
     }
     .icon-btn {
       background: #1e293b; border: 1px solid #334155; color: white;
-      height: 30px; padding: 0 10px; border-radius: 12px; cursor: pointer; font-size: 0.78rem;
-      font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 4px;
+      min-height: 32px; padding: 0 10px; border-radius: 12px; cursor: pointer; font-size: 0.78rem;
+      font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
     }
     .mobile-only-btn { display: none; }
 
-    /* 2. 메인 바디 */
-    .main-workspace {
-      flex: 1; display: grid; grid-template-columns: 1fr 300px;
-      overflow: hidden; position: relative; min-height: 0;
-    }
-
+    /* 2. 메인 */
+    .main-workspace { flex: 1; display: grid; grid-template-columns: 1fr 300px; overflow: hidden; position: relative; min-height: 0; }
     .canvas-section {
-      display: flex; flex-direction: column; justify-content: space-between;
-      align-items: center; padding: 12px 18px; position: relative;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 12px 18px; position: relative;
       background: radial-gradient(circle at 50% 45%, #ffffff 0%, #e2e8f0 100%);
-      overflow: hidden; min-height: 0;
+      overflow: hidden; min-height: 0; min-width: 0;
     }
 
-    /* 상단 목표 가이드 & 수식 전광판 HUD */
-    .canvas-hud {
-      width: 100%; display: flex; justify-content: space-between; align-items: flex-start;
-      z-index: 10; gap: 10px; flex-shrink: 0;
-    }
+    .canvas-hud { width: 100%; display: flex; justify-content: space-between; align-items: flex-start; z-index: 10; gap: 10px; flex-shrink: 0; }
     .goal-guide-card {
       background: white; padding: 9px 14px; border-radius: 14px;
-      border: 2px solid #3b82f6; flex: 1; max-width: 390px;
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+      border: 2px solid #3b82f6; flex: 1; max-width: 420px;
+      box-shadow: 0 4px 12px rgba(59,130,246,0.1);
     }
     .goal-guide-card.tutorial-card { border-color: #f59e0b; background: #fffbeb; }
     .goal-guide-card.split-card { border-color: #8b5cf6; background: #f5f3ff; }
-    .goal-badge {
-      display: inline-block; font-size: 0.7rem; font-weight: 900;
-      padding: 2px 7px; border-radius: 6px; margin-bottom: 3px;
-      background: #dbeafe; color: #1d4ed8;
-    }
+    .goal-guide-card.warn-card { border-color: #ef4444; background: #fef2f2; }
+    .goal-badge { display: inline-block; font-size: 0.7rem; font-weight: 900; padding: 2px 7px; border-radius: 6px; margin-bottom: 3px; background: #dbeafe; color: #1d4ed8; }
     .tutorial-card .goal-badge { background: #fef3c7; color: #b45309; }
     .split-card .goal-badge { background: #ede9fe; color: #6d28d9; }
-    .goal-title { font-size: 0.84rem; font-weight: 900; color: #0f172a; line-height: 1.32; }
-    .goal-sub { font-size: 0.74rem; color: #475569; margin-top: 3px; font-weight: 600; }
+    .warn-card .goal-badge { background: #fee2e2; color: #b91c1c; }
+    .goal-title { font-size: 0.86rem; font-weight: 900; color: #0f172a; line-height: 1.35; }
+    .goal-sub { font-size: 0.76rem; color: #475569; margin-top: 3px; font-weight: 600; line-height: 1.35; }
 
-    .hud-right-group {
-      display: flex; align-items: center; gap: 10px; flex-shrink: 0;
-    }
+    .hud-right-group { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
     .equation-hud {
       background: white; padding: 6px 22px; border-radius: 16px;
       border: 3px solid #cbd5e1; font-size: 1.65rem; font-weight: 900;
       display: flex; align-items: center; gap: 12px; white-space: nowrap;
       box-shadow: 0 6px 16px rgba(0,0,0,0.06);
     }
-    .sign-badge {
-      width: 34px; height: 34px; border-radius: 9px; color: white; font-size: 1.25rem;
-      display: flex; align-items: center; justify-content: center;
-    }
+    .sign-badge { width: 34px; height: 34px; border-radius: 9px; color: white; font-size: 1.25rem; display: flex; align-items: center; justify-content: center; }
     .sign-badge.equal { background: #16a34a; }
     .sign-badge.unequal { background: #dc2626; }
-
-    .moves-hud {
-      background: #fffbeb; border: 2px solid #fde68a; border-radius: 12px;
-      padding: 6px 12px; text-align: right; white-space: nowrap;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.04);
-    }
-    .moves-hud .count { font-size: 0.88rem; font-weight: 900; color: #d97706; }
+    .moves-hud { background: #fffbeb; border: 2px solid #fde68a; border-radius: 12px; padding: 6px 12px; text-align: right; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.04); }
+    .moves-hud .count { font-size: 0.88rem; font-weight: 900; color: #b45309; }
     .moves-hud .target { font-size: 0.7rem; color: #92400e; font-weight: 700; }
+    .moves-hud .stars { letter-spacing: 2px; font-size: 0.9rem; }
 
-    /* ★ 중앙 양팔저울 무대 (JS 동적 스케일링 래퍼) */
-    .scale-stage-center {
-      flex: 1; width: 100%; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; position: relative; min-height: 0;
+    /* 저울 무대 */
+    .scale-stage-center { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; position: relative; min-height: 0; }
+    .stage-toast {
+      position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 20;
+      max-width: 94%; width: max-content; text-align: center; cursor: pointer;
+      padding: 8px 14px; border-radius: 16px; font-weight: 800; font-size: 0.82rem; line-height: 1.35;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12); border: 2px solid; animation: fadeIn 0.2s ease;
     }
-    /* 실제 스케일에 맞춰 크기가 정확히 줄어드는 컨테이너 */
-    .scale-sizer {
-      position: relative; display: flex; justify-content: center; align-items: center;
+    .stage-toast.error { background: #fef2f2; border-color: #f87171; color: #b91c1c; }
+    .stage-toast.info { background: #eff6ff; border-color: #60a5fa; color: #1d4ed8; }
+    .clear-banner {
+      position: absolute; top: 2px; left: 50%; transform: translateX(-50%); z-index: 25;
+      background: rgba(236,253,245,0.98); border: 2px solid #10b981; border-radius: 16px; padding: 10px 18px;
+      display: flex; align-items: center; gap: 12px; max-width: 96%; width: max-content;
+      box-shadow: 0 12px 30px rgba(16,185,129,0.28); animation: popIn 0.35s cubic-bezier(0.34,1.56,0.64,1);
     }
-    .scale-area {
-      position: absolute; width: 580px; height: 290px;
-      display: flex; justify-content: center;
-      transform-origin: center center;
-    }
+    .clear-banner .txt { max-width: 420px; }
+    .clear-banner .main { font-weight: 900; color: #065f46; font-size: 0.92rem; line-height: 1.35; }
+    .clear-banner .sub { font-size: 0.76rem; color: #047857; margin-top: 2px; }
+
+    .scale-sizer { position: relative; flex-shrink: 0; }
+    .scale-area { position: absolute; left: 0; top: 0; width: 620px; height: 380px; transform-origin: 0 0; }
     .scale-beam {
-      width: 420px; height: 16px;
+      position: absolute; left: 100px; top: 236px; width: 420px; height: 16px;
       background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%);
-      border: 2px solid #92400e; border-radius: 10px;
-      position: relative; top: 92px; z-index: 3;
+      border: 2px solid #92400e; border-radius: 10px; z-index: 3;
       box-shadow: 0 6px 14px rgba(0,0,0,0.18);
-      transition: transform 0.7s cubic-bezier(0.34, 1.55, 0.64, 1);
+      transition: transform 0.7s cubic-bezier(0.34,1.55,0.64,1);
     }
-    .scale-pointer {
-      width: 8px; height: 40px; background: linear-gradient(180deg, #ef4444, #991b1b);
-      position: absolute; left: 50%; top: -32px; transform: translateX(-50%);
-      border-radius: 4px 4px 0 0; border: 1px solid #7f1d1d;
-    }
-    .scale-center-cap {
-      width: 30px; height: 30px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #fef08a, #b45309);
-      border: 2px solid #78350f; position: absolute; left: 50%; top: -9px;
-      transform: translateX(-50%);
-    }
-    .scale-stand {
-      width: 28px; height: 185px;
-      background: linear-gradient(90deg, #475569 0%, #94a3b8 45%, #1e293b 100%);
-      position: absolute; top: 92px; z-index: 2; border-radius: 8px 8px 0 0;
-    }
-    .scale-base {
-      width: 200px; height: 22px;
-      background: linear-gradient(180deg, #475569 0%, #0f172a 100%);
-      position: absolute; top: 268px; z-index: 2; border-radius: 14px 14px 4px 4px;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
-    }
+    .scale-pointer { width: 8px; height: 40px; background: linear-gradient(180deg, #ef4444, #991b1b); position: absolute; left: 50%; top: -32px; transform: translateX(-50%); border-radius: 4px 4px 0 0; border: 1px solid #7f1d1d; }
+    .scale-center-cap { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fef08a, #b45309); border: 2px solid #78350f; position: absolute; left: 50%; top: -9px; transform: translateX(-50%); }
+    .scale-stand { width: 28px; height: 112px; background: linear-gradient(90deg, #475569 0%, #94a3b8 45%, #1e293b 100%); position: absolute; left: 296px; top: 244px; z-index: 2; border-radius: 8px 8px 0 0; }
+    .scale-base { width: 200px; height: 22px; background: linear-gradient(180deg, #475569 0%, #0f172a 100%); position: absolute; left: 210px; top: 352px; z-index: 2; border-radius: 14px 14px 4px 4px; box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
 
     .plate-wrapper {
-      position: absolute; bottom: 14px; width: 180px;
+      position: absolute; bottom: 12px; width: 190px;
       display: flex; flex-direction: column; align-items: center;
-      transition: transform 0.7s cubic-bezier(0.34, 1.55, 0.64, 1);
+      transform-origin: 50% 100%;
+      transition: transform 0.7s cubic-bezier(0.34,1.55,0.64,1);
     }
-    .plate-wrapper.left { left: -90px; }
-    .plate-wrapper.right { right: -90px; }
-    
-    .plate {
-      width: 170px; height: 16px;
-      background: linear-gradient(180deg, #f1f5f9 0%, #64748b 100%);
-      border-radius: 4px 4px 26px 26px; border-top: 3px solid #ffffff;
-      box-shadow: 0 8px 16px rgba(0,0,0,0.18);
-    }
+    .plate-wrapper.left { left: -95px; }
+    .plate-wrapper.right { right: -95px; }
+    .plate { width: 184px; height: 16px; background: linear-gradient(180deg, #f1f5f9 0%, #64748b 100%); border-radius: 4px 4px 26px 26px; border-top: 3px solid #ffffff; box-shadow: 0 8px 16px rgba(0,0,0,0.18); }
     .plate-pillar { width: 8px; height: 14px; background: #92400e; }
-
-    .plate-role-tag {
-      position: absolute; bottom: -25px; font-size: 0.72rem; font-weight: 800;
-      padding: 3px 9px; border-radius: 10px; white-space: nowrap;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-    }
+    .plate-role-tag { position: absolute; bottom: -27px; font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 10px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
     .tag-x-goal { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
     .tag-num-goal { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
 
-    .items-box {
-      display: flex; flex-wrap: wrap-reverse; justify-content: center;
-      align-content: flex-start; gap: 5px; width: 170px; min-height: 50px; padding-bottom: 4px;
-    }
-
-    /* 아이템 그래픽 */
+    .items-box { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 4px; width: 184px; min-height: 50px; padding-bottom: 4px; }
     .item {
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 900; cursor: pointer; position: relative;
-      animation: itemDrop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-      transition: transform 0.15s;
+      display: flex; align-items: center; justify-content: center; padding: 0; border: none;
+      font-weight: 900; cursor: pointer; position: relative; font-family: inherit;
+      animation: itemDrop 0.3s cubic-bezier(0.34,1.56,0.64,1); transition: transform 0.15s;
     }
-    .item:hover { transform: scale(1.18) translateY(-3px); z-index: 10; }
-    .box-x {
-      width: 38px; height: 38px;
-      background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%);
-      color: #78350f; border: 2px solid #b45309; border-radius: 9px; font-size: 1.2rem;
-      box-shadow: inset 0 2px 3px rgba(255,255,255,0.8), 0 4px 6px rgba(0,0,0,0.15);
-    }
-    .box-gift {
-      width: 40px; height: 40px;
-      background: linear-gradient(135deg, #c084fc 0%, #7e22ce 100%);
-      color: white; border: 2px solid #581c87; border-radius: 9px; font-size: 1.25rem;
-      box-shadow: inset 0 2px 3px rgba(255,255,255,0.6), 0 4px 8px rgba(126, 34, 206, 0.3);
-    }
-    .weight-pos.distractor, .balloon-neg.distractor {
-      outline: 2px dashed rgba(239, 68, 68, 0.65); outline-offset: 2px;
-    }
-    .box-x.opened {
-      background: linear-gradient(135deg, #dcfce7 0%, #86efac 100%);
-      border: 2px dashed #16a34a; color: #15803d; width: auto; padding: 4px 10px; font-size: 1rem;
-    }
-    .box-neg-x {
-      width: 38px; height: 42px;
-      background: radial-gradient(circle at 30% 30%, #fda4af, #e11d48);
-      color: white; border: 2px solid #9f1239; border-radius: 50% 50% 42% 42%;
-      margin-bottom: 10px; font-size: 0.95rem; animation: floatBalloon 2.2s ease-in-out infinite;
-    }
-    .weight-pos {
-      width: 30px; height: 28px;
-      background: linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%);
-      border: 2px solid #1e3a8a; border-radius: 7px 7px 4px 4px;
-      color: white; font-size: 0.82rem; margin-top: 6px;
-      box-shadow: inset 0 2px 2px rgba(255,255,255,0.5), 0 4px 6px rgba(0,0,0,0.2);
-    }
-    .weight-pos::before {
-      content: ''; position: absolute; top: -6px; width: 11px; height: 5px;
-      border: 2px solid #1e3a8a; border-bottom: none; border-radius: 8px 8px 0 0;
-    }
-    .balloon-neg {
-      width: 30px; height: 36px;
-      background: radial-gradient(circle at 30% 30%, #ff8787, #dc2626 80%);
-      border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-      color: white; font-size: 0.82rem; margin-bottom: 12px;
-      box-shadow: 0 6px 12px rgba(220, 38, 38, 0.25);
-      animation: floatBalloon 2s ease-in-out infinite;
-    }
-    .balloon-neg::after {
-      content: ''; position: absolute; bottom: -10px; width: 1.5px; height: 10px; background: #94a3b8;
-    }
+    @media (hover: hover) { .item:hover { transform: scale(1.15) translateY(-3px); z-index: 10; } }
+    .box-x { width: 38px; height: 38px; background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%); color: #78350f; border: 2px solid #b45309; border-radius: 9px; font-size: 1.2rem; box-shadow: inset 0 2px 3px rgba(255,255,255,0.8), 0 4px 6px rgba(0,0,0,0.15); }
+    .box-gift { width: 40px; height: 40px; background: linear-gradient(135deg, #c084fc 0%, #7e22ce 100%); color: white; border: 2px solid #581c87; border-radius: 9px; font-size: 1.25rem; box-shadow: inset 0 2px 3px rgba(255,255,255,0.6), 0 4px 8px rgba(126,34,206,0.3); }
+    .box-x.opened { background: linear-gradient(135deg, #dcfce7 0%, #86efac 100%); border: 2px dashed #16a34a; color: #15803d; width: auto; padding: 4px 10px; font-size: 1rem; cursor: default; }
+    .box-neg-x { width: 38px; height: 42px; background: radial-gradient(circle at 30% 30%, #fda4af, #e11d48); color: white; border: 2px solid #9f1239; border-radius: 50% 50% 42% 42%; margin-bottom: 10px; font-size: 0.95rem; animation: floatBalloon 2.2s ease-in-out infinite; }
+    .weight-pos { width: 30px; height: 28px; background: linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%); border: 2px solid #1e3a8a; border-radius: 7px 7px 4px 4px; color: white; font-size: 0.82rem; margin-top: 6px; box-shadow: inset 0 2px 2px rgba(255,255,255,0.5), 0 4px 6px rgba(0,0,0,0.2); }
+    .weight-pos::before { content: ''; position: absolute; top: -7px; width: 11px; height: 5px; border: 2px solid #1e3a8a; border-bottom: none; border-radius: 8px 8px 0 0; }
+    .balloon-neg { width: 30px; height: 36px; background: radial-gradient(circle at 30% 30%, #ff8787, #dc2626 80%); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; color: white; font-size: 0.78rem; margin-bottom: 12px; box-shadow: 0 6px 12px rgba(220,38,38,0.25); animation: floatBalloon 2s ease-in-out infinite; }
+    .balloon-neg::after { content: ''; position: absolute; bottom: -10px; width: 1.5px; height: 10px; background: #94a3b8; }
+    .item.distractor { outline: 2px dashed rgba(239,68,68,0.65); outline-offset: 2px; }
+    .item.temp { outline: 2px solid #fde047; z-index: 15; }
+    /* 물건이 많을 때는 작게 그려서 접시 밖으로 넘치지 않게 */
+    .items-box.compact { gap: 3px; }
+    .compact .box-x, .compact .box-gift { width: 30px; height: 30px; font-size: 0.95rem; border-radius: 7px; }
+    .compact .box-neg-x { width: 30px; height: 33px; font-size: 0.78rem; margin-bottom: 8px; }
+    .compact .weight-pos { width: 24px; height: 22px; font-size: 0.68rem; margin-top: 5px; }
+    .compact .weight-pos::before { top: -6px; width: 9px; height: 4px; }
+    .compact .balloon-neg { width: 24px; height: 28px; font-size: 0.62rem; margin-bottom: 9px; }
+    .compact .balloon-neg::after { bottom: -8px; height: 8px; }
 
-    .poof-effect {
-      position: absolute; bottom: 25px; z-index: 20;
-      background: radial-gradient(circle, #ffffff 20%, #fde047 60%, transparent 100%);
-      padding: 8px 14px; border-radius: 30px; font-weight: 900; color: #dc2626;
-      font-size: 0.95rem; animation: poofAnim 0.55s ease-out forwards; pointer-events: none;
-    }
+    .poof-effect { position: absolute; bottom: 25px; z-index: 20; background: radial-gradient(circle, #ffffff 20%, #fde047 60%, transparent 100%); padding: 8px 14px; border-radius: 30px; font-weight: 900; color: #dc2626; font-size: 0.95rem; animation: poofAnim 0.55s ease-out forwards; pointer-events: none; white-space: nowrap; }
 
-    /* 빈 저울 추가 & 수동 나눠 담기 워크스페이스 */
-    .multi-scales-workspace {
-      display: flex; flex-direction: column; align-items: center; width: 100%;
-      animation: fadeIn 0.3s ease; max-height: 100%; overflow-y: auto; padding: 4px;
-    }
-    .mini-scales-container {
-      display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap;
-    }
-    .mini-scale-card {
-      background: rgba(255,255,255,0.95); border: 2px dashed #cbd5e1; border-radius: 16px;
-      padding: 8px 10px; display: flex; flex-direction: column; align-items: center;
-      transition: all 0.25s; position: relative;
-    }
+    /* 나눠 담기 */
+    .multi-scales-workspace { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; position: absolute; inset: 0; animation: fadeIn 0.3s ease; overflow-y: auto; padding: 4px; gap: 8px; }
+    .mini-scales-container { margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; flex-wrap: wrap; }
+    .mini-scale-card { background: rgba(255,255,255,0.95); border: 2px dashed #cbd5e1; border-radius: 16px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; transition: all 0.25s; position: relative; }
     .mini-scale-card.source-card { border: 2px solid #3b82f6; background: #eff6ff; }
-    .mini-scale-card.equal-ready {
-      border: 3px solid #10b981; background: #ecfdf5;
-      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.18);
-    }
-    .mini-badge {
-      font-size: 0.68rem; font-weight: 900; padding: 3px 8px; border-radius: 8px;
-      background: #64748b; color: white; text-align: center;
-    }
+    .mini-scale-card.equal-ready { border: 3px solid #10b981; background: #ecfdf5; box-shadow: 0 8px 20px rgba(16,185,129,0.18); }
+    .mini-badge { font-size: 0.68rem; font-weight: 900; padding: 3px 8px; border-radius: 8px; background: #64748b; color: white; text-align: center; }
     .source-card .mini-badge { background: #2563eb; }
     .equal-ready .mini-badge { background: #059669; }
+    .mini-eq { font-weight: 900; font-size: 0.88rem; margin-top: 3px; }
+    .split-control-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; background: white; padding: 7px 14px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; flex-shrink: 0; margin-bottom: auto; position: sticky; bottom: 0; z-index: 5; }
+    .split-control-bar .lbl { font-size: 0.74rem; font-weight: 800; color: #475569; }
 
-    .split-control-bar {
-      display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; justify-content: center;
-      background: white; padding: 7px 14px; border-radius: 14px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;
-    }
-
-    /* 3. 슬림 하단 플로팅 액션 독 */
+    /* 3. 하단 독 */
     .floating-dock {
-      background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px);
-      padding: 8px 14px; border-radius: 18px; color: white;
+      background: rgba(15,23,42,0.96); padding: 8px 14px; border-radius: 18px; color: white;
       box-shadow: 0 10px 25px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.15);
-      display: flex; align-items: center; gap: 10px; z-index: 15;
-      flex-wrap: wrap; justify-content: center; flex-shrink: 0; width: 100%; max-width: 920px;
+      display: flex; align-items: center; gap: 8px; z-index: 15;
+      flex-wrap: wrap; justify-content: center; flex-shrink: 0; width: 100%; max-width: 980px;
     }
-    .dock-section {
-      display: flex; align-items: center; gap: 5px;
-      padding: 3px 10px 3px 4px; border-right: 1px solid #334155;
-      border-radius: 8px; transition: 0.2s;
-    }
+    .dock-section { display: flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border-right: 1px solid #334155; border-radius: 8px; transition: 0.2s; }
     .dock-section:last-child { border-right: none; padding-right: 0; }
-    .dock-section.needs-select {
-      background: rgba(250, 204, 21, 0.12);
-      outline: 1.5px dashed #facc15;
-    }
+    .dock-section.needs-select { background: rgba(250,204,21,0.12); outline: 1.5px dashed #facc15; }
     .dock-label { font-size: 0.72rem; color: #94a3b8; font-weight: 700; margin-right: 2px; white-space: nowrap; }
     .needs-select .dock-label { color: #fde047; }
 
-    .dock-btn {
-      padding: 7px 11px; border: none; border-radius: 9px;
-      font-weight: 800; font-size: 0.8rem; cursor: pointer; transition: 0.12s;
-      display: flex; align-items: center; gap: 4px; white-space: nowrap;
-    }
+    .dock-btn { min-height: 36px; padding: 7px 11px; border: none; border-radius: 9px; font-weight: 800; font-size: 0.8rem; cursor: pointer; transition: 0.12s; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
     .dock-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-    .dock-btn.locked-action { opacity: 0.5; filter: grayscale(0.3); }
+    .dock-btn.locked-action { opacity: 0.55; filter: grayscale(0.3); }
     .dock-btn.pulse-highlight { outline: 3px solid #fde047; animation: pulse 1.2s infinite; }
-
     .d-pos { background: #3b82f6; color: white; }
-    .d-neg { background: #ef4444; color: white; }
+    .d-neg { background: #dc2626; color: white; }
     .d-xpos { background: #facc15; color: #0f172a; }
-    .d-xneg { background: #fb7185; color: white; }
-    .d-div { background: #8b5cf6; color: white; }
-    .d-green { background: #10b981; color: white; }
+    .d-xneg { background: #e11d48; color: white; }
+    .d-div { background: #7c3aed; color: white; }
+    .d-green { background: #059669; color: white; }
     .d-util { background: #334155; color: #e2e8f0; }
+    .d-light { background: #e2e8f0; color: #0f172a; }
 
-    .num-chip {
-      width: 27px; height: 27px; border-radius: 7px; border: 1px solid #475569;
-      background: #1e293b; color: #cbd5e1; font-weight: 800; font-size: 0.78rem;
-      cursor: pointer; transition: 0.12s; display: flex; align-items: center; justify-content: center;
-    }
-    .num-chip.active {
-      background: #38bdf8; color: #0f172a; border-color: #bae6fd;
-      transform: scale(1.06); box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
-    }
+    .num-chip { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #cbd5e1; font-weight: 800; font-size: 0.82rem; cursor: pointer; transition: 0.12s; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+    .num-chip.active { background: #38bdf8; color: #0f172a; border-color: #bae6fd; transform: scale(1.06); box-shadow: 0 0 8px rgba(56,189,248,0.5); }
+    .num-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 
-    .sync-chip {
-      display: flex; align-items: center; gap: 4px; font-size: 0.78rem; font-weight: 800;
-      background: #1e293b; padding: 5px 9px; border-radius: 7px; cursor: pointer;
-      border: 1px solid #475569; color: #cbd5e1; transition: 0.12s; white-space: nowrap;
-    }
-    .sync-chip.active {
-      background: #0284c7; color: white; border-color: #7dd3fc;
-      box-shadow: 0 0 8px rgba(2, 132, 199, 0.5);
-    }
-
-    /* 우측 사이드바: 실시간 수학 풀이 공책 */
-    .notebook-sidebar {
-      background: #ffffff; border-left: 2px solid #e2e8f0;
-      display: flex; flex-direction: column; height: 100%; overflow: hidden;
-    }
-    .notebook-header {
-      padding: 12px 16px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0;
-      font-weight: 900; font-size: 0.9rem; color: #334155;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .notebook-body {
-      flex: 1; padding: 12px; overflow-y: auto;
-      background-image: linear-gradient(#f1f5f9 1px, transparent 1px);
-      background-size: 100% 30px;
-      display: flex; flex-direction: column; gap: 7px;
-    }
-    .log-step {
-      background: rgba(255,255,255,0.92); border: 1px solid #e2e8f0;
-      border-left: 4px solid #3b82f6; border-radius: 8px; padding: 7px 10px;
-      animation: fadeIn 0.25s ease;
-    }
+    /* 풀이 노트 */
+    .notebook-sidebar { background: #ffffff; border-left: 2px solid #e2e8f0; display: flex; flex-direction: column; height: 100%; overflow: hidden; min-height: 0; }
+    .notebook-header { padding: 10px 14px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; font-weight: 900; font-size: 0.9rem; color: #334155; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .notebook-body { flex: 1; padding: 12px; overflow-y: auto; background-image: linear-gradient(#f1f5f9 1px, transparent 1px); background-size: 100% 30px; display: flex; flex-direction: column; gap: 7px; }
+    .log-step { background: rgba(255,255,255,0.92); border: 1px solid #e2e8f0; border-left: 4px solid #3b82f6; border-radius: 8px; padding: 7px 10px; animation: fadeIn 0.25s ease; }
+    .log-step.first { border-left-color: #64748b; }
+    .log-step.final { border-left-color: #16a34a; background: #f0fdf4; }
     .log-action { font-size: 0.72rem; color: #64748b; font-weight: 700; margin-bottom: 2px; }
     .log-eq { font-size: 1rem; font-weight: 900; color: #0f172a; }
-    .notebook-footer {
-      padding: 10px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0;
-      font-size: 0.74rem; color: #64748b; line-height: 1.35;
+    .log-note { font-size: 0.72rem; color: #6d28d9; font-weight: 700; margin-top: 3px; line-height: 1.35; }
+    .notebook-footer { padding: 10px 14px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 0.74rem; color: #64748b; line-height: 1.4; }
+    .mini-btn { background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; padding: 5px 9px; font-size: 0.72rem; font-weight: 800; cursor: pointer; white-space: nowrap; }
+
+    /* 모달 */
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,0.65); z-index: 50; display: flex; justify-content: center; align-items: center; padding: 16px; }
+    .modal-card { background: white; border-radius: 20px; width: 100%; max-width: 440px; max-height: 100%; overflow-y: auto; padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); animation: popIn 0.25s ease; }
+    .modal-card h3 { margin: 0 0 10px 0; font-size: 1.1rem; color: #0f172a; }
+    .modal-card p, .modal-card li { font-size: 0.84rem; color: #334155; line-height: 1.5; }
+    .modal-card ul { margin: 6px 0 12px; padding-left: 18px; }
+    .custom-input-row { display: flex; align-items: center; justify-content: center; gap: 6px; background: #f1f5f9; padding: 12px; border-radius: 12px; margin-bottom: 10px; font-weight: 900; font-size: 1.1rem; flex-wrap: wrap; }
+    .custom-input-row input { width: 54px; height: 40px; text-align: center; font-weight: 900; font-size: 1rem; border: 2px solid #cbd5e1; border-radius: 8px; font-family: inherit; }
+    .preview-row { text-align: center; font-weight: 900; font-size: 1.3rem; padding: 10px; border-radius: 12px; background: #ecfdf5; color: #065f46; border: 2px solid #a7f3d0; margin-bottom: 10px; }
+    .preview-row.bad { background: #fef2f2; color: #b91c1c; border-color: #fecaca; font-size: 0.86rem; }
+    .link-box { width: 100%; font-size: 0.75rem; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; margin-top: 8px; font-family: inherit; color: #334155; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+    .confetti-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+
+    /* 터치 기기: 누르는 영역을 넉넉하게 */
+    @media (pointer: coarse) {
+      .num-chip { min-width: 40px; height: 40px; }
+      .dock-btn { min-height: 40px; }
+      .stage-pill { padding: 9px 12px; }
+      .icon-btn { min-height: 38px; }
     }
 
-    /* 클리어 오버레이 배너 */
-    .clear-floating-banner {
-      position: absolute; top: 75px; z-index: 25;
-      background: rgba(236, 253, 245, 0.98); backdrop-filter: blur(8px);
-      border: 2px solid #10b981; border-radius: 16px; padding: 10px 20px;
-      display: flex; align-items: center; gap: 14px; max-width: 94%;
-      box-shadow: 0 12px 30px rgba(16, 185, 129, 0.28);
-      animation: popBounce 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    /* 모달 팝업 (문제 직접 만들기 & 모바일 노트) */
-    .modal-backdrop {
-      position: absolute; inset: 0; background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(4px); z-index: 50;
-      display: flex; justify-content: center; align-items: center; padding: 16px;
-    }
-    .modal-card {
-      background: white; border-radius: 20px; width: 100%; max-width: 420px;
-      padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-      animation: popBounce 0.25s ease;
-    }
-    .modal-card h3 { margin: 0 0 12px 0; font-size: 1.1rem; color: #0f172a; }
-    .custom-input-row {
-      display: flex; align-items: center; justify-content: center; gap: 6px;
-      background: #f1f5f9; padding: 12px; border-radius: 12px; margin-bottom: 12px;
-      font-weight: 900; font-size: 1.1rem; flex-wrap: wrap;
-    }
-    .custom-input-row input {
-      width: 48px; height: 36px; text-align: center; font-weight: 900; font-size: 1rem;
-      border: 2px solid #cbd5e1; border-radius: 8px;
-    }
-
-    /* ★ 스마트폰/태블릿 세로 모드 완벽 대응 */
+    /* 좁은 화면 (휴대폰·세로 태블릿) */
     @media (max-width: 900px) {
       #root { padding: 0; }
-      .game-window {
-        border-radius: 0; max-height: none; height: 100%;
-      }
+      .game-window { border-radius: 0; max-height: none; height: 100%; }
       .header-bar { padding: 6px 10px; gap: 6px; }
       .brand { font-size: 0.92rem; }
-      .stage-nav { order: 3; width: 100%; padding-top: 2px; }
-      .stage-pill { padding: 4px 9px; font-size: 0.72rem; }
+      .stage-nav { order: 3; width: 100%; }
       .mobile-only-btn { display: flex; }
-
-      .main-workspace {
-        grid-template-columns: 1fr; /* 우측 공책 숨기고 1단 전체 화면 사용 */
-      }
+      .main-workspace { grid-template-columns: 1fr; }
       .notebook-sidebar { display: none; }
-      .notebook-sidebar.mobile-open {
-        display: flex; position: absolute; inset: 0; z-index: 45;
-      }
-
-      .canvas-section { padding: 8px 10px; }
-      .canvas-hud {
-        flex-direction: column; align-items: stretch; gap: 6px;
-      }
-      .hud-right-group {
-        order: -1; width: 100%; justify-content: space-between;
-      }
-      .equation-hud {
-        font-size: 1.25rem; padding: 4px 14px; gap: 8px; flex: 1; justify-content: center;
-      }
+      .notebook-sidebar.mobile-open { display: flex; position: absolute; inset: 0; z-index: 45; border-left: none; }
+      .canvas-section { padding: 8px 8px; }
+      .canvas-hud { flex-direction: column; align-items: stretch; gap: 6px; }
+      .hud-right-group { order: -1; width: 100%; justify-content: space-between; }
+      .equation-hud { font-size: 1.25rem; padding: 4px 14px; gap: 8px; flex: 1; justify-content: center; }
       .sign-badge { width: 28px; height: 28px; font-size: 1rem; }
       .moves-hud { padding: 4px 10px; }
-      .moves-hud .count { font-size: 0.8rem; }
-      .moves-hud .target { font-size: 0.65rem; }
-
-      .goal-guide-card {
-        max-width: 100%; padding: 7px 10px; border-radius: 10px;
-      }
-      .goal-badge { font-size: 0.65rem; padding: 1px 6px; }
-      .goal-title { font-size: 0.78rem; }
-      .goal-sub { font-size: 0.68rem; }
-
-      .clear-floating-banner {
-        top: 52px; padding: 8px 12px; gap: 8px; flex-wrap: wrap; justify-content: center;
-      }
-
-      /* 하단 플로팅 독 모바일 최적화 (컴팩트 3줄 구성) */
-      .floating-dock {
-        padding: 7px 8px; gap: 5px; border-radius: 14px;
-      }
-      .dock-section {
-        border-right: none; padding: 2px 4px; justify-content: center;
-      }
-      .dock-label { font-size: 0.68rem; }
-      .sync-chip, .num-chip { font-size: 0.73rem; height: 25px; }
-      .num-chip { width: 25px; }
-      .dock-btn { padding: 6px 9px; font-size: 0.74rem; }
+      .goal-guide-card { max-width: 100%; padding: 7px 10px; border-radius: 10px; }
+      .goal-title { font-size: 0.8rem; }
+      .goal-sub { font-size: 0.72rem; }
+      .clear-banner { padding: 8px 12px; gap: 8px; flex-wrap: wrap; justify-content: center; width: 96%; }
+      .floating-dock { padding: 6px 6px; gap: 4px; border-radius: 14px; }
+      .mini-scale-card { padding: 5px 6px; }
+      .split-control-bar { padding: 6px 8px; gap: 6px; }
+      .dock-section { border-right: none; padding: 2px 3px; justify-content: center; flex-wrap: wrap; }
+      .dock-btn { padding: 6px 9px; font-size: 0.76rem; }
+    }
+    @media (max-width: 420px) {
+      .brand span.long, .icon-btn span.long { display: none; }
+      .header-stats { gap: 4px; }
+      .icon-btn { padding: 0 8px; }
     }
 
     @keyframes itemDrop { 0% { transform: translateY(-25px) scale(0.5); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
-    @keyframes floatBalloon { 0%, 100% { transform: translateY(0px) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
+    @keyframes floatBalloon { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
     @keyframes poofAnim { 0% { transform: scale(0.4); opacity: 1; } 100% { transform: scale(1.5) translateY(-20px); opacity: 0; } }
-    @keyframes popBounce { 0% { transform: scale(0.7); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-    @keyframes fadeIn { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
+    @keyframes popIn { 0% { transform: translateX(-50%) scale(0.7); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+    .modal-card { animation-name: modalIn; }
+    @keyframes modalIn { 0% { transform: scale(0.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
     @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
   </style>
 </head>
 <body>
   <div id="root"></div>
+  <noscript>이 학습 도구는 자바스크립트가 켜져 있어야 동작합니다.</noscript>
 
-  <script type="text/babel">
-    const { useState, useEffect } = React;
+  <script id="lib">/* Preact + htm (MIT) */!function(e,n){"object"==typeof exports&&"undefined"!=typeof module?n(exports):"function"==typeof define&&define.amd?define(["exports"],n):n(e.htmPreact={})}(this,function(e){var n,_,t,o,r,u,l,i={},c=[],f=/acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i;function s(e,n){for(var _ in n)e[_]=n[_];return e}function a(e){var n=e.parentNode;n&&n.removeChild(e)}function p(e,_,t){var o,r,u,l={};for(u in _)"key"==u?o=_[u]:"ref"==u?r=_[u]:l[u]=_[u];if(arguments.length>2&&(l.children=arguments.length>3?n.call(arguments,2):t),"function"==typeof e&&null!=e.defaultProps)for(u in e.defaultProps)void 0===l[u]&&(l[u]=e.defaultProps[u]);return h(e,l,o,r,null)}function h(e,n,o,r,u){var l={type:e,props:n,key:o,ref:r,__k:null,__:null,__b:0,__e:null,__d:void 0,__c:null,__h:null,constructor:void 0,__v:null==u?++t:u};return null!=_.vnode&&_.vnode(l),l}function d(e){return e.children}function v(e,n){this.props=e,this.context=n}function y(e,n){if(null==n)return e.__?y(e.__,e.__.__k.indexOf(e)+1):null;for(var _;n<e.__k.length;n++)if(null!=(_=e.__k[n])&&null!=_.__e)return _.__e;return"function"==typeof e.type?y(e):null}function m(e){var n,_;if(null!=(e=e.__)&&null!=e.__c){for(e.__e=e.__c.base=null,n=0;n<e.__k.length;n++)if(null!=(_=e.__k[n])&&null!=_.__e){e.__e=e.__c.base=_.__e;break}return m(e)}}function g(e){(!e.__d&&(e.__d=!0)&&o.push(e)&&!k.__r++||u!==_.debounceRendering)&&((u=_.debounceRendering)||r)(k)}function k(){for(var e;k.__r=o.length;)e=o.sort(function(e,n){return e.__v.__b-n.__v.__b}),o=[],e.some(function(e){var n,_,t,o,r,u;e.__d&&(r=(o=(n=e).__v).__e,(u=n.__P)&&(_=[],(t=s({},o)).__v=o.__v+1,D(u,o,t,n.__n,void 0!==u.ownerSVGElement,null!=o.__h?[r]:null,_,null==r?y(o):r,o.__h),w(_,o),o.__e!=r&&m(o)))})}function b(e,n,_,t,o,r,u,l,f,s){var a,p,v,m,g,k,b,H=t&&t.__k||c,E=H.length;for(_.__k=[],a=0;a<n.length;a++)if(null!=(m=_.__k[a]=null==(m=n[a])||"boolean"==typeof m?null:"string"==typeof m||"number"==typeof m||"bigint"==typeof m?h(null,m,null,null,m):Array.isArray(m)?h(d,{children:m},null,null,null):m.__b>0?h(m.type,m.props,m.key,null,m.__v):m)){if(m.__=_,m.__b=_.__b+1,null===(v=H[a])||v&&m.key==v.key&&m.type===v.type)H[a]=void 0;else for(p=0;p<E;p++){if((v=H[p])&&m.key==v.key&&m.type===v.type){H[p]=void 0;break}v=null}D(e,m,v=v||i,o,r,u,l,f,s),g=m.__e,(p=m.ref)&&v.ref!=p&&(b||(b=[]),v.ref&&b.push(v.ref,null,m),b.push(p,m.__c||g,m)),null!=g?(null==k&&(k=g),"function"==typeof m.type&&null!=m.__k&&m.__k===v.__k?m.__d=f=C(m,f,e):f=x(e,m,v,H,g,f),s||"option"!==_.type?"function"==typeof _.type&&(_.__d=f):e.value=""):f&&v.__e==f&&f.parentNode!=e&&(f=y(v))}for(_.__e=k,a=E;a--;)null!=H[a]&&("function"==typeof _.type&&null!=H[a].__e&&H[a].__e==_.__d&&(_.__d=y(t,a+1)),A(H[a],H[a]));if(b)for(a=0;a<b.length;a++)U(b[a],b[++a],b[++a])}function C(e,n,_){var t,o;for(t=0;t<e.__k.length;t++)(o=e.__k[t])&&(o.__=e,n="function"==typeof o.type?C(o,n,_):x(_,o,o,e.__k,o.__e,n));return n}function x(e,n,_,t,o,r){var u,l,i;if(void 0!==n.__d)u=n.__d,n.__d=void 0;else if(null==_||o!=r||null==o.parentNode)e:if(null==r||r.parentNode!==e)e.appendChild(o),u=null;else{for(l=r,i=0;(l=l.nextSibling)&&i<t.length;i+=2)if(l==o)break e;e.insertBefore(o,r),u=r}return void 0!==u?u:o.nextSibling}function H(e,n,_){"-"===n[0]?e.setProperty(n,_):e[n]=null==_?"":"number"!=typeof _||f.test(n)?_:_+"px"}function E(e,n,_,t,o){var r;e:if("style"===n)if("string"==typeof _)e.style.cssText=_;else{if("string"==typeof t&&(e.style.cssText=t=""),t)for(n in t)_&&n in _||H(e.style,n,"");if(_)for(n in _)t&&_[n]===t[n]||H(e.style,n,_[n])}else if("o"===n[0]&&"n"===n[1])r=n!==(n=n.replace(/Capture$/,"")),n=n.toLowerCase()in e?n.toLowerCase().slice(2):n.slice(2),e.l||(e.l={}),e.l[n+r]=_,_?t||e.addEventListener(n,r?S:P,r):e.removeEventListener(n,r?S:P,r);else if("dangerouslySetInnerHTML"!==n){if(o)n=n.replace(/xlink[H:h]/,"h").replace(/sName$/,"s");else if("href"!==n&&"list"!==n&&"form"!==n&&"tabIndex"!==n&&"download"!==n&&n in e)try{e[n]=null==_?"":_;break e}catch(e){}"function"==typeof _||(null!=_&&(!1!==_||"a"===n[0]&&"r"===n[1])?e.setAttribute(n,_):e.removeAttribute(n))}}function P(e){this.l[e.type+!1](_.event?_.event(e):e)}function S(e){this.l[e.type+!0](_.event?_.event(e):e)}function D(e,n,t,o,r,u,l,i,c){var f,a,p,h,y,m,g,k,C,x,H,E=n.type;if(void 0!==n.constructor)return null;null!=t.__h&&(c=t.__h,i=n.__e=t.__e,n.__h=null,u=[i]),(f=_.__b)&&f(n);try{e:if("function"==typeof E){if(k=n.props,C=(f=E.contextType)&&o[f.__c],x=f?C?C.props.value:f.__:o,t.__c?g=(a=n.__c=t.__c).__=a.__E:("prototype"in E&&E.prototype.render?n.__c=a=new E(k,x):(n.__c=a=new v(k,x),a.constructor=E,a.render=M),C&&C.sub(a),a.props=k,a.state||(a.state={}),a.context=x,a.__n=o,p=a.__d=!0,a.__h=[]),null==a.__s&&(a.__s=a.state),null!=E.getDerivedStateFromProps&&(a.__s==a.state&&(a.__s=s({},a.__s)),s(a.__s,E.getDerivedStateFromProps(k,a.__s))),h=a.props,y=a.state,p)null==E.getDerivedStateFromProps&&null!=a.componentWillMount&&a.componentWillMount(),null!=a.componentDidMount&&a.__h.push(a.componentDidMount);else{if(null==E.getDerivedStateFromProps&&k!==h&&null!=a.componentWillReceiveProps&&a.componentWillReceiveProps(k,x),!a.__e&&null!=a.shouldComponentUpdate&&!1===a.shouldComponentUpdate(k,a.__s,x)||n.__v===t.__v){a.props=k,a.state=a.__s,n.__v!==t.__v&&(a.__d=!1),a.__v=n,n.__e=t.__e,n.__k=t.__k,n.__k.forEach(function(e){e&&(e.__=n)}),a.__h.length&&l.push(a);break e}null!=a.componentWillUpdate&&a.componentWillUpdate(k,a.__s,x),null!=a.componentDidUpdate&&a.__h.push(function(){a.componentDidUpdate(h,y,m)})}a.context=x,a.props=k,a.state=a.__s,(f=_.__r)&&f(n),a.__d=!1,a.__v=n,a.__P=e,f=a.render(a.props,a.state,a.context),a.state=a.__s,null!=a.getChildContext&&(o=s(s({},o),a.getChildContext())),p||null==a.getSnapshotBeforeUpdate||(m=a.getSnapshotBeforeUpdate(h,y)),H=null!=f&&f.type===d&&null==f.key?f.props.children:f,b(e,Array.isArray(H)?H:[H],n,t,o,r,u,l,i,c),a.base=n.__e,n.__h=null,a.__h.length&&l.push(a),g&&(a.__E=a.__=null),a.__e=!1}else null==u&&n.__v===t.__v?(n.__k=t.__k,n.__e=t.__e):n.__e=T(t.__e,n,t,o,r,u,l,c);(f=_.diffed)&&f(n)}catch(e){n.__v=null,(c||null!=u)&&(n.__e=i,n.__h=!!c,u[u.indexOf(i)]=null),_.__e(e,n,t)}}function w(e,n){_.__c&&_.__c(n,e),e.some(function(n){try{e=n.__h,n.__h=[],e.some(function(e){e.call(n)})}catch(e){_.__e(e,n.__v)}})}function T(e,_,t,o,r,u,l,c){var f,s,p,h=t.props,d=_.props,v=_.type,m=0;if("svg"===v&&(r=!0),null!=u)for(;m<u.length;m++)if((f=u[m])&&(f===e||(v?f.localName==v:3==f.nodeType))){e=f,u[m]=null;break}if(null==e){if(null===v)return document.createTextNode(d);e=r?document.createElementNS("http://www.w3.org/2000/svg",v):document.createElement(v,d.is&&d),u=null,c=!1}if(null===v)h===d||c&&e.data===d||(e.data=d);else{if(u=u&&n.call(e.childNodes),s=(h=t.props||i).dangerouslySetInnerHTML,p=d.dangerouslySetInnerHTML,!c){if(null!=u)for(h={},m=0;m<e.attributes.length;m++)h[e.attributes[m].name]=e.attributes[m].value;(p||s)&&(p&&(s&&p.__html==s.__html||p.__html===e.innerHTML)||(e.innerHTML=p&&p.__html||""))}if(function(e,n,_,t,o){var r;for(r in _)"children"===r||"key"===r||r in n||E(e,r,null,_[r],t);for(r in n)o&&"function"!=typeof n[r]||"children"===r||"key"===r||"value"===r||"checked"===r||_[r]===n[r]||E(e,r,n[r],_[r],t)}(e,d,h,r,c),p)_.__k=[];else if(m=_.props.children,b(e,Array.isArray(m)?m:[m],_,t,o,r&&"foreignObject"!==v,u,l,u?u[0]:t.__k&&y(t,0),c),null!=u)for(m=u.length;m--;)null!=u[m]&&a(u[m]);c||("value"in d&&void 0!==(m=d.value)&&(m!==e.value||"progress"===v&&!m)&&E(e,"value",m,h.value,!1),"checked"in d&&void 0!==(m=d.checked)&&m!==e.checked&&E(e,"checked",m,h.checked,!1))}return e}function U(e,n,t){try{"function"==typeof e?e(n):e.current=n}catch(e){_.__e(e,t)}}function A(e,n,t){var o,r;if(_.unmount&&_.unmount(e),(o=e.ref)&&(o.current&&o.current!==e.__e||U(o,null,n)),null!=(o=e.__c)){if(o.componentWillUnmount)try{o.componentWillUnmount()}catch(e){_.__e(e,n)}o.base=o.__P=null}if(o=e.__k)for(r=0;r<o.length;r++)o[r]&&A(o[r],n,"function"!=typeof e.type);t||null==e.__e||a(e.__e),e.__e=e.__d=void 0}function M(e,n,_){return this.constructor(e,_)}n=c.slice,_={__e:function(e,n){for(var _,t,o;n=n.__;)if((_=n.__c)&&!_.__)try{if((t=_.constructor)&&null!=t.getDerivedStateFromError&&(_.setState(t.getDerivedStateFromError(e)),o=_.__d),null!=_.componentDidCatch&&(_.componentDidCatch(e),o=_.__d),o)return _.__E=_}catch(n){e=n}throw e}},t=0,v.prototype.setState=function(e,n){var _;_=null!=this.__s&&this.__s!==this.state?this.__s:this.__s=s({},this.state),"function"==typeof e&&(e=e(s({},_),this.props)),e&&s(_,e),null!=e&&this.__v&&(n&&this.__h.push(n),g(this))},v.prototype.forceUpdate=function(e){this.__v&&(this.__e=!0,e&&this.__h.push(e),g(this))},v.prototype.render=d,o=[],r="function"==typeof Promise?Promise.prototype.then.bind(Promise.resolve()):setTimeout,k.__r=0,l=0;var F,L,N,W=0,R=[],I=_.__b,O=_.__r,V=_.diffed,q=_.__c,B=_.unmount;function $(e,n){_.__h&&_.__h(L,e,W||n),W=0;var t=L.__H||(L.__H={__:[],__h:[]});return e>=t.__.length&&t.__.push({}),t.__[e]}function j(e){return W=1,G(ee,e)}function G(e,n,_){var t=$(F++,2);return t.t=e,t.__c||(t.__=[_?_(n):ee(void 0,n),function(e){var n=t.t(t.__[0],e);t.__[0]!==n&&(t.__=[n,t.__[1]],t.__c.setState({}))}],t.__c=L),t.__}function z(e,n){var t=$(F++,4);!_.__s&&Z(t.__H,n)&&(t.__=e,t.__H=n,L.__h.push(t))}function J(e,n){var _=$(F++,7);return Z(_.__H,n)&&(_.__=e(),_.__H=n,_.__h=e),_.__}function K(){R.forEach(function(e){if(e.__P)try{e.__H.__h.forEach(X),e.__H.__h.forEach(Y),e.__H.__h=[]}catch(n){e.__H.__h=[],_.__e(n,e.__v)}}),R=[]}_.__b=function(e){L=null,I&&I(e)},_.__r=function(e){O&&O(e),F=0;var n=(L=e.__c).__H;n&&(n.__h.forEach(X),n.__h.forEach(Y),n.__h=[])},_.diffed=function(e){V&&V(e);var n=e.__c;n&&n.__H&&n.__H.__h.length&&(1!==R.push(n)&&N===_.requestAnimationFrame||((N=_.requestAnimationFrame)||function(e){var n,_=function(){clearTimeout(t),Q&&cancelAnimationFrame(n),setTimeout(e)},t=setTimeout(_,100);Q&&(n=requestAnimationFrame(_))})(K)),L=void 0},_.__c=function(e,n){n.some(function(e){try{e.__h.forEach(X),e.__h=e.__h.filter(function(e){return!e.__||Y(e)})}catch(t){n.some(function(e){e.__h&&(e.__h=[])}),n=[],_.__e(t,e.__v)}}),q&&q(e,n)},_.unmount=function(e){B&&B(e);var n=e.__c;if(n&&n.__H)try{n.__H.__.forEach(X)}catch(e){_.__e(e,n.__v)}};var Q="function"==typeof requestAnimationFrame;function X(e){var n=L;"function"==typeof e.__c&&e.__c(),L=n}function Y(e){var n=L;e.__c=e.__(),L=n}function Z(e,n){return!e||e.length!==n.length||n.some(function(n,_){return n!==e[_]})}function ee(e,n){return"function"==typeof n?n(e):n}var ne=function(e,n,_,t){var o;n[0]=0;for(var r=1;r<n.length;r++){var u=n[r++],l=n[r]?(n[0]|=u?1:2,_[n[r++]]):n[++r];3===u?t[0]=l:4===u?t[1]=Object.assign(t[1]||{},l):5===u?(t[1]=t[1]||{})[n[++r]]=l:6===u?t[1][n[++r]]+=l+"":u?(o=e.apply(l,ne(e,l,_,["",null])),t.push(o),l[0]?n[0]|=2:(n[r-2]=0,n[r]=o)):t.push(l)}return t},_e=new Map,te=function(e){var n=_e.get(this);return n||(n=new Map,_e.set(this,n)),(n=ne(this,n.get(e)||(n.set(e,n=function(e){for(var n,_,t=1,o="",r="",u=[0],l=function(e){1===t&&(e||(o=o.replace(/^\s*\n\s*|\s*\n\s*$/g,"")))?u.push(0,e,o):3===t&&(e||o)?(u.push(3,e,o),t=2):2===t&&"..."===o&&e?u.push(4,e,0):2===t&&o&&!e?u.push(5,0,!0,o):t>=5&&((o||!e&&5===t)&&(u.push(t,0,o,_),t=6),e&&(u.push(t,e,0,_),t=6)),o=""},i=0;i<e.length;i++){i&&(1===t&&l(),l(i));for(var c=0;c<e[i].length;c++)n=e[i][c],1===t?"<"===n?(l(),u=[u],t=3):o+=n:4===t?"--"===o&&">"===n?(t=1,o=""):o=n+o[0]:r?n===r?r="":o+=n:'"'===n||"'"===n?r=n:">"===n?(l(),t=1):t&&("="===n?(t=5,_=o,o=""):"/"===n&&(t<5||">"===e[i][c+1])?(l(),3===t&&(u=u[0]),t=u,(u=u[0]).push(2,0,t),t=0):" "===n||"\t"===n||"\n"===n||"\r"===n?(l(),t=2):o+=n),3===t&&"!--"===o&&(t=4,u=u[0])}return l(),u}(e)),n),arguments,[])).length>1?n:n[0]}.bind(p);e.h=p,e.html=te,e.render=function(e,t,o){var r,u,l;_.__&&_.__(e,t),u=(r="function"==typeof o)?null:o&&o.__k||t.__k,l=[],D(t,e=(!r&&o||t).__k=p(d,null,[e]),u||i,i,void 0!==t.ownerSVGElement,!r&&o?[o]:u?null:t.firstChild?n.call(t.childNodes):null,l,!r&&o?o:u?u.__e:t.firstChild,r),w(l,e)},e.Component=v,e.createContext=function(e,n){var _={__c:n="__cC"+l++,__:e,Consumer:function(e,n){return e.children(n)},Provider:function(e){var _,t;return this.getChildContext||(_=[],(t={})[n]=this,this.getChildContext=function(){return t},this.shouldComponentUpdate=function(e){this.props.value!==e.value&&_.some(g)},this.sub=function(e){_.push(e);var n=e.componentWillUnmount;e.componentWillUnmount=function(){_.splice(_.indexOf(e),1),n&&n.call(e)}}),e.children}};return _.Provider.__=_.Consumer.contextType=_},e.useState=j,e.useReducer=G,e.useEffect=function(e,n){var t=$(F++,3);!_.__s&&Z(t.__H,n)&&(t.__=e,t.__H=n,L.__H.__h.push(t))},e.useLayoutEffect=z,e.useRef=function(e){return W=5,J(function(){return{current:e}},[])},e.useImperativeHandle=function(e,n,_){W=6,z(function(){"function"==typeof e?e(n()):e&&(e.current=n())},null==_?_:_.concat(e))},e.useMemo=J,e.useCallback=function(e,n){return W=8,J(function(){return e},n)},e.useContext=function(e){var n=L.context[e.__c],_=$(F++,9);return _.c=e,n?(null==_.__&&(_.__=!0,n.sub(L)),n.props.value):e.__},e.useDebugValue=function(e,n){_.useDebugValue&&_.useDebugValue(n?n(e):e)},e.useErrorBoundary=function(e){var n=$(F++,10),_=j();return n.__=e,L.componentDidCatch||(L.componentDidCatch=function(e){n.__&&n.__(e),_[1](e)}),[_[0],function(){_[1](void 0)}]}});</script>
 
-    // 사운드 엔진
+  <script>
+  (function () {
+    'use strict';
+    const { html, render, useState, useEffect, useLayoutEffect, useRef } = htmPreact;
+
+    /* ───────────────────────── 기본 도구 ───────────────────────── */
+    const LIMIT = { num: 18, x: 6 };          // 접시 한쪽에 올릴 수 있는 최대 개수
+    const MAX_SCALES = 6;                      // 나눠 담기에 쓸 수 있는 저울 수
+    const ZERO_TEMP = { left: 0, right: 0, leftX: 0, rightX: 0 };
+    const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const sgn = n => (n < 0 ? '−' : '') + Math.abs(n);        // -3 → −3
+    const signed = n => (n < 0 ? '−' : '+') + Math.abs(n);    //  3 → +3
+    const weightOf = (p, s) => p.x * s + p.num;
+    const cmp = (l, r, s) => { const a = weightOf(l, s), b = weightOf(r, s); return a === b ? '=' : (a > b ? '>' : '<'); };
+
+    function fmt(p, gift) {
+      const sym = gift ? '🎁' : 'x', parts = [];
+      if (p.x !== 0) parts.push(p.x === 1 ? sym : (p.x === -1 ? '−' + sym : sgn(p.x) + sym));
+      if (p.num !== 0) parts.push(parts.length ? (p.num > 0 ? '+ ' : '− ') + Math.abs(p.num) : sgn(p.num));
+      return parts.length ? parts.join(' ') : '0';
+    }
+    const eqText = (l, r, s, gift) => fmt(l, gift) + ' ' + cmp(l, r, s) + ' ' + fmt(r, gift);
+
+    /* ───────────────────────── 저장 (새로고침해도 유지) ───────────────────────── */
+    const STORE_KEY = 'math_scale_v2';
+    function loadStore() {
+      const base = { stars: 0, streak: 0, solved: {}, tut: {}, muted: false };
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return Object.assign(base, JSON.parse(raw));
+        base.stars = Number(localStorage.getItem('math_scale_stars') || 0);     // 이전 버전 기록 이어받기
+        base.streak = Number(localStorage.getItem('math_scale_streak') || 0);
+      } catch (e) {}
+      return base;
+    }
+    function saveStore(s) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {} }
+
+    /* ───────────────────────── 소리 ───────────────────────── */
     const SoundFX = {
       ctx: null, muted: false,
-      init() {
-        if (!this.ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          this.ctx = new AudioCtx();
-        }
-        if (this.ctx.state === 'suspended') this.ctx.resume();
-      },
-      playTone(freq, type, duration, endFreq = null, vol = 0.15) {
+      tone(freq, type, dur, endFreq, vol) {
         if (this.muted) return;
         try {
-          this.init();
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, this.ctx.currentTime + duration);
-          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; this.ctx = new AC(); }
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const t = this.ctx.currentTime, osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(freq, t);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+          gain.gain.setValueAtTime(vol || 0.15, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
           osc.connect(gain); gain.connect(this.ctx.destination);
-          osc.start(); osc.stop(this.ctx.currentTime + duration);
+          osc.start(); osc.stop(t + dur);
         } catch (e) {}
       },
-      selectPop() { this.playTone(500, 'sine', 0.06, 600, 0.1); },
-      heavyDrop() { this.playTone(180, 'triangle', 0.14, 70, 0.25); },
-      balloonFloat() { this.playTone(350, 'sine', 0.16, 650, 0.15); },
-      moveItem() { this.playTone(420, 'sine', 0.1, 580, 0.15); },
-      zeroPairPoof() { this.playTone(520, 'sawtooth', 0.22, 120, 0.2); },
-      divideMagic() { [440, 554, 659].forEach((f, i) => setTimeout(() => this.playTone(f, 'sine', 0.2, null, 0.12), i * 70)); },
-      error() { this.playTone(150, 'sawtooth', 0.25, 110, 0.2); },
-      winFanfare() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.35, null, 0.2), i * 110)); }
+      select() { this.tone(500, 'sine', 0.06, 600, 0.1); },
+      drop() { this.tone(180, 'triangle', 0.14, 70, 0.25); },
+      float() { this.tone(350, 'sine', 0.16, 650, 0.15); },
+      move() { this.tone(420, 'sine', 0.1, 580, 0.15); },
+      poof() { this.tone(520, 'sawtooth', 0.22, 120, 0.2); },
+      magic() { [440, 554, 659].forEach((f, i) => setTimeout(() => this.tone(f, 'sine', 0.2, null, 0.12), i * 70)); },
+      error() { this.tone(150, 'sawtooth', 0.25, 110, 0.2); },
+      win() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => this.tone(f, 'triangle', 0.35, null, 0.2), i * 110)); }
     };
 
-    // Stage 0 튜토리얼 (등식의 성질 4단계)
-    const TUTORIAL_STEPS = [
+    /* ───────────────────────── 색종이 (외부 라이브러리 없이) ───────────────────────── */
+    function confetti() {
+      try {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const cv = document.createElement('canvas');
+        cv.className = 'confetti-canvas';
+        cv.width = window.innerWidth; cv.height = window.innerHeight;
+        document.body.appendChild(cv);
+        const c = cv.getContext('2d');
+        const colors = ['#f59e0b', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6', '#facc15'];
+        const ps = [];
+        for (let i = 0; i < 80; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.5, v = 6 + Math.random() * 9;
+          ps.push({ x: cv.width / 2, y: cv.height * 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 4, col: colors[i % colors.length], rot: Math.random() * 6 });
+        }
+        let frame = 0;
+        (function tick() {
+          c.clearRect(0, 0, cv.width, cv.height);
+          ps.forEach(p => {
+            p.x += p.vx; p.y += p.vy; p.vy += 0.28; p.vx *= 0.99; p.rot += 0.2;
+            c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+            c.globalAlpha = Math.max(0, 1 - frame / 90);
+            c.fillStyle = p.col; c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r);
+            c.restore();
+          });
+          if (++frame < 90) requestAnimationFrame(tick); else cv.remove();
+        })();
+      } catch (e) {}
+    }
+
+    /* ───────────────────────── 문제·미션 데이터 ───────────────────────── */
+    const TUTORIAL = [
       {
-        step: 1,
-        title: "미션 1/4: 한쪽 접시만 건드려보기",
-        instruction: "현재 3 = 3 으로 수평입니다. 만약 왼쪽 접시에만 추 2개를 더 올리면(5 > 3) 어떻게 될까요?",
-        subHint: "하단에서 [① 대상]과 [② 개수]를 알맞게 직접 골라 추를 올려보세요!",
-        initLeft: { x: 0, num: 3 }, initRight: { x: 0, num: 3 },
-        secretVal: 1,
-        checkClear: (l, r) => l.num === 5 && r.num === 3,
-        clearComment: "맞아요! 한쪽에만 추를 올리면 저울이 기울어져서 등식(=)이 깨집니다!"
+        title: '미션 1/5: 한쪽 접시만 건드려 보기',
+        inst: '지금은 3 = 3 으로 수평이에요. 왼쪽 접시에만 추 2개를 더 올리면 어떻게 될까요?',
+        sub: '아래에서 [① 대상]과 [② 개수]를 직접 고른 뒤 [③ 실행]에서 추를 올려 보세요.',
+        l: { x: 0, num: 3 }, r: { x: 0, num: 3 }, secret: 1,
+        check: (l, r) => l.num === 5 && r.num === 3,
+        coach: (l, r) => r.num !== 3 ? '오른쪽 접시는 건드리지 않는 미션이에요. [↩ 되돌리기]를 누르고 왼쪽에만 올려 보세요.'
+          : ((l.num > 5 || l.num < 3) ? '왼쪽에 정확히 2개만 더 올려서 5 > 3 을 만들어 보세요. [↩ 되돌리기]로 고칠 수 있어요.' : null),
+        clear: '맞아요! 한쪽에만 추를 올리면 저울이 기울어져 등식(=)이 깨집니다.'
       },
       {
-        step: 2,
-        title: "미션 2/4: 등식의 성질 1 (같은 수 더하기)",
-        instruction: "5 > 3 으로 기울어진 저울을 다시 [ 5 = 5 ] 수평으로 만들려면, 어느 쪽 접시에 추를 몇 개 올려야 할까요?",
-        subHint: "기울어진 저울을 보고 [① 대상]과 [② 개수]를 스스로 판단해 선택해 보세요!",
-        initLeft: { x: 0, num: 5 }, initRight: { x: 0, num: 3 },
-        secretVal: 1,
-        checkClear: (l, r) => l.num === 5 && r.num === 5,
-        clearComment: "성공! 양변에 같은 수를 더하면 등식은 그대로 성립합니다!"
+        title: '미션 2/5: 등식의 성질 1 (양변에 같은 수 더하기)',
+        inst: '5 > 3 으로 기울어진 저울을 [ 5 = 5 ] 수평으로 되돌리려면, 어느 접시에 추를 몇 개 올려야 할까요?',
+        sub: '기울어진 쪽을 보고 [① 대상]과 [② 개수]를 스스로 판단해 보세요.',
+        l: { x: 0, num: 5 }, r: { x: 0, num: 3 }, secret: 1,
+        check: (l, r) => l.num === 5 && r.num === 5,
+        coach: (l, r) => l.num !== 5 ? '왼쪽은 이미 2개를 올린 상태(5)예요. 왼쪽은 그대로 두고 오른쪽을 맞춰 보세요. [↩ 되돌리기]'
+          : (r.num > 5 ? '너무 많이 올려서 이번엔 반대로 기울었어요! 왼쪽에 올린 만큼만 올려야 해요. [↩ 되돌리기]'
+          : (r.num < 3 ? '오른쪽에서 빼면 더 기울어져요. 추를 올려야 해요. [↩ 되돌리기]' : null)),
+        clear: '성공! 양변에 같은 수를 더하면 등식은 그대로 성립합니다. (등식의 성질 1)'
       },
       {
-        step: 3,
-        title: "미션 3/4: 등식의 성질 2 (풍선을 달아 양변에서 동시에 빼기)",
-        instruction: "현재 5 = 5 입니다. 저울의 수평이 깨지지 않게 풍선(-1)을 달아서 한 번에 [ 2 = 2 ] 를 만들어 보세요!",
-        subHint: "수평을 유지하려면 어디에 몇 개의 풍선(-1)을 달아야 할지 직접 선택해 보세요.",
-        initLeft: { x: 0, num: 5 }, initRight: { x: 0, num: 5 },
-        secretVal: 1,
-        checkClear: (l, r) => l.num === 2 && r.num === 2,
-        clearComment: "완벽해요! 양변에 똑같은 개수의 풍선(-)을 달아 추를 없애도 수평(=)은 유지됩니다!"
+        title: '미션 3/5: 등식의 성질 2 (양변에서 같은 수 빼기)',
+        inst: '지금은 5 = 5 예요. 수평이 깨지지 않게 풍선(−1)을 달아서 [ 2 = 2 ] 를 만들어 보세요!',
+        sub: '풍선(−1) 하나는 추(+1) 하나를 없애 줘요. 어디에, 몇 개를 달아야 할까요?',
+        l: { x: 0, num: 5 }, r: { x: 0, num: 5 }, secret: 1,
+        check: (l, r) => l.num === 2 && r.num === 2,
+        coach: (l, r) => l.num !== r.num ? '한쪽에만 풍선을 달면 저울이 기울어져요! [① 대상]을 "양변 동시"로 골라 보세요. [↩ 되돌리기]'
+          : (l.num < 2 ? '너무 많이 뺐어요. 2 = 2 가 되도록 [↩ 되돌리기]로 고쳐 보세요.'
+          : (l.num > 5 ? '추를 더 올렸네요. 이번엔 풍선으로 빼는 미션이에요. [↩ 되돌리기]' : null)),
+        clear: '완벽해요! 양변에서 같은 수를 빼도 등식은 성립합니다. (등식의 성질 2)'
       },
       {
-        step: 4,
-        title: "미션 4/4: 등식의 성질 4 (뺄셈이 안 될 때는 똑같이 나누기!)",
-        instruction: "왼쪽엔 [🎁 선물상자 2개], 오른쪽엔 [추 6개]가 있어요! 수평을 유지하며 선물상자 1개의 무게(🎁 = 3)를 어떻게 알아낼 수 있을까요?",
-        subHint: "오른쪽만 빼면 저울이 기울어져요! [⚖️ 빈 저울 가져오기]를 눌러 저울 2대에 똑같이 나누어 담아보세요!",
-        initLeft: { x: 2, num: 0 }, initRight: { x: 0, num: 6 },
-        secretVal: 3,
-        isGiftBox: true,
-        checkClear: (l, r, isSplitMode) => !isSplitMode && l.x === 1 && l.num === 0 && r.num === 3,
-        clearComment: "🎓 유레카! 양변에서 똑같이 뺄 수 없을 때는 '빈 저울에 똑같이 나누어 담기(나눗셈)'로 상자 1개의 무게를 구할 수 있군요! 이제 방정식으로 출발합니다!"
+        title: '미션 4/5: 등식의 성질 3 (양변에 같은 수 곱하기)',
+        inst: '[🎁 상자 1개 = 추 2개]로 수평이에요. 양쪽을 똑같이 3배로 늘려 [ 3🎁 = 6 ] 을 만들어 보세요!',
+        sub: '[① 대상]과 [② 개수](= 몇 배)를 고른 뒤 [✖️ 배로 늘리기] 버튼을 누르세요.',
+        l: { x: 1, num: 0 }, r: { x: 0, num: 2 }, secret: 2, gift: true, mul: true,
+        check: (l, r) => l.x === 3 && l.num === 0 && r.x === 0 && r.num === 6,
+        coach: (l, r, bal) => !bal ? '한쪽만 늘리면 저울이 기울어져요! 양쪽을 똑같이 3배 해야 해요. [↩ 되돌리기]'
+          : ((l.x !== 1 || r.num !== 2) ? '수평이긴 하지만 목표는 [ 3🎁 = 6 ] 이에요. [↩ 되돌리기] 후 정확히 3배를 해 보세요.' : null),
+        clear: '좋아요! 양변에 같은 수를 곱해도 등식은 성립합니다. (등식의 성질 3)'
+      },
+      {
+        title: '미션 5/5: 등식의 성질 4 (양변을 같은 수로 나누기)',
+        inst: '왼쪽엔 [🎁 상자 2개], 오른쪽엔 [추 6개]가 있어요. 수평을 유지하면서 상자 1개의 무게를 알아내려면?',
+        sub: '[⚖️ 빈 저울 가져오기]를 눌러 저울 2대에 똑같이 나누어 담아 보세요!',
+        l: { x: 2, num: 0 }, r: { x: 0, num: 6 }, secret: 3, gift: true, split: true,
+        check: (l, r) => l.x === 1 && l.num === 0 && r.x === 0 && r.num === 3,
+        coach: (l, r, bal) => !bal ? '한쪽에서만 빼면 저울이 기울어져요! [↩ 되돌리기]를 누른 뒤 [⚖️ 빈 저울 가져오기]로 똑같이 나누어 담아 보세요.'
+          : ((l.x !== 2 || r.num !== 6) ? '상자가 2개, 추가 6개인 처음 상태에서 나누어 담아야 해요. [🔄 리셋]을 눌러 보세요.' : null),
+        clear: '🎓 유레카! 양변을 같은 수로 나누어도 등식은 성립합니다. (등식의 성질 4) 이제 방정식을 풀러 가요!'
       }
     ];
 
     const STAGES = [
-      { id: 0, name: "🌟 Stage 0: 등식의 성질", isTutorial: true },
-      { id: 1, name: "Stage 1: 덧셈" },
-      { id: 2, name: "Stage 2: 곱셈" },
-      { id: 3, name: "Stage 3: 2단계" },
-      { id: 4, name: "Stage 4: 양변 x" },
-      { id: 5, name: "Stage 5: 음수" }
+      { id: 0, name: '🌟 Stage 0: 등식의 성질', tutorial: true },
+      { id: 1, name: 'Stage 1: 덧셈' },
+      { id: 2, name: 'Stage 2: 곱셈' },
+      { id: 3, name: 'Stage 3: 2단계' },
+      { id: 4, name: 'Stage 4: 양변 x' },
+      { id: 5, name: 'Stage 5: 음수 항' },
+      { id: 6, name: 'Stage 6: 음수 해' }
     ];
 
-    const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-
-    function formatSide(plate, isGift = false) {
-      const parts = [];
-      const sym = isGift ? "🎁" : "x";
-      if (plate.x !== 0) {
-        if (plate.x === 1) parts.push(sym);
-        else if (plate.x === -1) parts.push(`-${sym}`);
-        else parts.push(`${plate.x}${sym}`);
+    // 스테이지별 문제 생성. 직전 문제와 같은 식은 피한다.
+    function makeProblem(stage, prevInit) {
+      let s, l, r;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        s = rand(1, 4);
+        if (stage === 1) { const a = rand(1, 5); l = { x: 1, num: a }; r = { x: 0, num: s + a }; }
+        else if (stage === 2) { const a = rand(2, 3); l = { x: a, num: 0 }; r = { x: 0, num: a * s }; }
+        else if (stage === 3) { const a = rand(2, 3), b = rand(1, 4); l = { x: a, num: b }; r = { x: 0, num: a * s + b }; }
+        else if (stage === 4) { const c = rand(1, 2), a = c + rand(1, 2), b = rand(1, 4); l = { x: a, num: b }; r = { x: c, num: (a - c) * s + b }; }
+        else if (stage === 5) { const a = rand(1, 3), b = rand(-4, -1), c = a > 1 ? rand(0, a - 1) : 0; l = { x: a, num: b }; r = { x: c, num: (a - c) * s + b }; }
+        else { s = -rand(1, 4); const a = rand(1, 3), b = rand(1, 5), c = (a > 1 && rand(0, 1)) ? rand(1, a - 1) : 0; l = { x: a, num: b }; r = { x: c, num: (a - c) * s + b }; }
+        const same = prevInit && l.x === prevInit.l.x && l.num === prevInit.l.num && r.x === prevInit.r.x && r.num === prevInit.r.num;
+        if (!same) break;
       }
-      if (plate.num !== 0) {
-        if (plate.num > 0 && parts.length > 0) parts.push(`+ ${plate.num}`);
-        else if (plate.num < 0 && parts.length > 0) parts.push(`- ${Math.abs(plate.num)}`);
-        else parts.push(`${plate.num}`);
-      }
-      return parts.length > 0 ? parts.join(" ") : "0";
+      return { secret: s, l, r };
     }
 
-    // ★ 화면 폭에 맞춰 자동으로 정확한 비율과 크기를 잡아주는 ScaleView
-    function ScaleView({
-      left, right, tiltAngle, isCleared, secretX, poofSide,
-      tempBalloons = { left: 0, right: 0, leftX: 0, rightX: 0 },
-      onItemClick, stage, isGiftBox = false, showRoleTag = true, scaleFactor = 1
-    }) {
+    // ★3을 받을 수 있는 최소 조작 횟수
+    function optimalMoves(l, r) {
+      let n = 0;
+      if (l.x !== 0 && r.x !== 0) n++;
+      const xLeft = Math.abs(l.x) >= Math.abs(r.x);
+      if ((xLeft ? l.num : r.num) !== 0) n++;
+      if (Math.abs(l.x - r.x) > 1) n++;
+      return Math.max(1, n);
+    }
+    const starsFor = (moves, opt) => moves <= opt ? 3 : (moves <= opt + 2 ? 2 : 1);
+
+    // "직접 만든 문제" 검사: 통과하면 {l, r, secret}, 아니면 {error}
+    function buildCustom(lx, lnum, rx, x) {
+      [lx, lnum, rx, x] = [lx, lnum, rx, x].map(v => Math.trunc(Number(v)));
+      if ([lx, lnum, rx, x].some(v => !isFinite(v))) return { error: '빈칸에 정수를 넣어 주세요.' };
+      if (lx < 1 || lx > 4) return { error: '좌변의 x 개수는 1~4개로 해 주세요.' };
+      if (rx < 0 || rx >= lx) return { error: '우변의 x 개수는 0 이상, 좌변보다 적어야 해요.' };
+      if (x === 0 || Math.abs(x) > 6) return { error: '정답 x는 −6 ~ 6 사이(0 제외)로 해 주세요.' };
+      if (Math.abs(lnum) > 9) return { error: '좌변의 숫자는 −9 ~ 9 사이로 해 주세요.' };
+      const rnum = (lx - rx) * x + lnum;
+      if (Math.abs(rnum) > LIMIT.num) return { error: `우변 숫자가 ${sgn(rnum)}이 되어 접시에 다 올릴 수 없어요. (최대 ${LIMIT.num}개)` };
+      return { l: { x: lx, num: lnum }, r: { x: rx, num: rnum }, secret: x };
+    }
+    // 링크(#q=좌x,좌수,우x,우수)로 받은 문제 읽기
+    function parseHash() {
+      const m = /[#&]q=(-?\d+),(-?\d+),(-?\d+),(-?\d+)/.exec(location.hash || '');
+      if (!m) return null;
+      const lx = +m[1], lnum = +m[2], rx = +m[3], rnum = +m[4];
+      if (lx === rx) return null;
+      const x = (rnum - lnum) / (lx - rx);
+      if (!Number.isInteger(x)) return null;
+      const p = buildCustom(lx, lnum, rx, x);
+      return p.error ? null : p;
+    }
+
+    let PID = 0;   // 문제마다 고유 번호 (애니메이션 도중 문제가 바뀌어도 꼬이지 않게)
+    function newGame(stage, tutIdx, prob, custom) {
+      const step = stage === 0 && !custom ? TUTORIAL[tutIdx] : null;
+      const l = step ? step.l : prob.l, r = step ? step.r : prob.r, secret = step ? step.secret : prob.secret;
+      return {
+        pid: ++PID, stage, tutIdx, custom: !!custom, secret,
+        init: { l: { ...l }, r: { ...r } },
+        left: { ...l }, right: { ...r },
+        moves: 0, lastKey: null, optimal: step ? 1 : optimalMoves(l, r),
+        log: [{ action: step ? step.title : (custom ? '✏️ 직접 만든 방정식' : '처음 주어진 방정식'), eq: eqText(l, r, secret, step && step.gift) }],
+        multi: null, past: [],
+        best: 0, counted: false          // 이 문제에서 이미 받은 별 / 콤보 반영 여부
+      };
+    }
+    const snapshot = g => ({ left: g.left, right: g.right, moves: g.moves, lastKey: g.lastKey, log: g.log, multi: g.multi });
+
+    /* ───────────────────────── 저울 그림 ───────────────────────── */
+    const BASE_W = 620, BASE_H = 380;
+    const MINI_CROP = 90;   // 작은 저울은 위쪽 빈 공간을 잘라 내고 그린다
+
+    function ScaleView({ left, right, secret, tilt, cleared, poof, temp = ZERO_TEMP, onItem, gift, roleTags, scale = 1, crop = 0 }) {
       const renderItems = (plate, side) => {
         const items = [];
-        const hasXOnThisPlate = plate.x !== 0;
-
+        const opened = cleared && plate.x === 1 && plate.num === 0;
         for (let i = 0; i < Math.abs(plate.x); i++) {
-          if (isCleared && (stage > 0 || isGiftBox) && plate.x === 1 && plate.num === 0) {
-            items.push(
-              <div key={`${side}-x-open`} className="item box-x opened">
-                {isGiftBox ? `🎁 = ${secretX}` : `📦 x = ${secretX}`}
-              </div>
-            );
+          if (opened) {
+            items.push(html`<div key=${side + '-open'} class="item box-x opened">${gift ? '🎁' : '📦 x'} = ${sgn(secret)}</div>`);
           } else {
-            const isPos = plate.x > 0;
-            items.push(
-              <div
-                key={`${side}-x-${i}`}
-                className={`item ${isGiftBox ? 'box-gift' : (isPos ? 'box-x' : 'box-neg-x')}`}
-                onClick={() => onItemClick && onItemClick(side, 'x', isPos ? -1 : 1)}
-              >
-                {isGiftBox ? '🎁' : (isPos ? 'x' : '-x')}
-              </div>
-            );
+            const pos = plate.x > 0;
+            items.push(html`<button key=${side + '-x-' + i} class=${'item ' + (gift ? 'box-gift' : (pos ? 'box-x' : 'box-neg-x'))}
+              aria-label=${(side === 'left' ? '왼쪽' : '오른쪽') + ' 접시의 ' + (pos ? '' : '마이너스 ') + '상자'}
+              onClick=${() => onItem && onItem(side, 'x')}>${gift ? '🎁' : (pos ? 'x' : '−x')}</button>`);
           }
         }
         for (let i = 0; i < Math.abs(plate.num); i++) {
-          const isPos = plate.num > 0;
-          items.push(
-            <div
-              key={`${side}-n-${i}`}
-              className={`item ${isPos ? 'weight-pos' : 'balloon-neg'} ${hasXOnThisPlate ? 'distractor' : ''}`}
-              onClick={() => onItemClick && onItemClick(side, 'num', isPos ? -1 : 1)}
-            >
-              {isPos ? '1' : '-1'}
-            </div>
-          );
+          const pos = plate.num > 0;
+          items.push(html`<button key=${side + '-n-' + i} class=${'item ' + (pos ? 'weight-pos' : 'balloon-neg') + (plate.x !== 0 ? ' distractor' : '')}
+            aria-label=${(side === 'left' ? '왼쪽' : '오른쪽') + ' 접시의 ' + (pos ? '추' : '풍선')}
+            onClick=${() => onItem && onItem(side, 'num')}>${pos ? '1' : '−1'}</button>`);
         }
-
-        // 양수 추(+1)를 없애기 위해 날아온 임시 풍선(-1) 렌더링
-        const extraBalloons = tempBalloons[side] || 0;
-        for (let i = 0; i < extraBalloons; i++) {
-          items.push(
-            <div key={`${side}-temp-b-${i}`} className="item balloon-neg" style={{ outline: '2px solid #fde047', zIndex: 15 }}>
-              -1
-            </div>
-          );
-        }
-
-        // ★ 보완: 양수 상자(+x)를 없애기 위해 날아온 임시 마이너스 상자 풍선(-x) 렌더링
-        const extraXBalloons = tempBalloons[`${side}X`] || 0;
-        for (let i = 0; i < extraXBalloons; i++) {
-          items.push(
-            <div key={`${side}-temp-xb-${i}`} className="item box-neg-x" style={{ outline: '2px solid #fde047', zIndex: 15 }}>
-              -x
-            </div>
-          );
-        }
-
+        for (let i = 0; i < (temp[side] || 0); i++) items.push(html`<div key=${side + '-tb-' + i} class="item balloon-neg temp">−1</div>`);
+        for (let i = 0; i < (temp[side + 'X'] || 0); i++) items.push(html`<div key=${side + '-txb-' + i} class="item box-neg-x temp">−x</div>`);
         return items;
       };
-
-      const baseW = 580;
-      const baseH = 305;
-
-      return (
-        <div className="scale-sizer" style={{ width: `${baseW * scaleFactor}px`, height: `${baseH * scaleFactor}px` }}>
-          <div className="scale-area" style={{ transform: `scale(${scaleFactor})` }}>
-            <div className="scale-beam" style={{ transform: `rotate(${tiltAngle}deg)` }}>
-              <div className="scale-pointer" />
-              <div className="scale-center-cap" />
-
-              <div className="plate-wrapper left" style={{ transform: `rotate(${-tiltAngle}deg)` }}>
-                {(poofSide === 'left' || poofSide === 'both') && <div className="poof-effect">💥 펑! (0 상쇄)</div>}
-                <div className="items-box">{renderItems(left, 'left')}</div>
-                <div className="plate" />
-                <div className="plate-pillar" />
-                {(stage > 0 || isGiftBox) && showRoleTag && (
-                  <div className="plate-role-tag tag-x-goal">
-                    🎯 목표: [{isGiftBox ? '🎁 상자' : '📦 x'}] 1개만 남기기
-                  </div>
-                )}
-              </div>
-
-              <div className="plate-wrapper right" style={{ transform: `rotate(${-tiltAngle}deg)` }}>
-                {(poofSide === 'right' || poofSide === 'both') && <div className="poof-effect">💥 펑! (0 상쇄)</div>}
-                <div className="items-box">{renderItems(right, 'right')}</div>
-                <div className="plate" />
-                <div className="plate-pillar" />
-                {(stage > 0 || isGiftBox) && showRoleTag && (
-                  <div className="plate-role-tag tag-num-goal">🔢 목표: 숫자 추만 남기기</div>
-                )}
-              </div>
+      const count = side => { const p = side === 'left' ? left : right; return Math.abs(p.x) + Math.abs(p.num) + (temp[side] || 0) + (temp[side + 'X'] || 0); };
+      const plate = (p, side) => html`
+        <div class=${'plate-wrapper ' + side} style=${{ transform: `rotate(${-tilt}deg)` }}>
+          ${(poof === side || poof === 'both') && html`<div class="poof-effect">💥 펑! (0이 됐어요)</div>`}
+          <div class=${'items-box' + (count(side) > 12 ? ' compact' : '')}>${renderItems(p, side)}</div>
+          <div class="plate"></div>
+          <div class="plate-pillar"></div>
+          ${roleTags && roleTags[side] && scale >= 0.7 && html`<div class=${'plate-role-tag ' + (roleTags[side] === 'x' ? 'tag-x-goal' : 'tag-num-goal')}>
+            ${roleTags[side] === 'x' ? `🎯 목표: ${gift ? '🎁 상자' : '📦 x'} 1개만 남기기` : '🔢 목표: 숫자만 남기기'}</div>`}
+        </div>`;
+      return html`
+        <div class="scale-sizer" style=${{ width: BASE_W * scale + 'px', height: (BASE_H - crop) * scale + 'px' }}>
+          <div class="scale-area" style=${{ top: -crop * scale + 'px', transform: `scale(${scale})` }}>
+            <div class="scale-beam" style=${{ transform: `rotate(${tilt}deg)` }}>
+              <div class="scale-pointer"></div>
+              <div class="scale-center-cap"></div>
+              ${plate(left, 'left')}
+              ${plate(right, 'right')}
             </div>
-            <div className="scale-stand" />
-            <div className="scale-base" />
+            <div class="scale-stand"></div>
+            <div class="scale-base"></div>
           </div>
-        </div>
-      );
+        </div>`;
     }
+    const tiltOf = (l, r, s) => clamp((weightOf(r, s) - weightOf(l, s)) * 4, -18, 18);
 
+    /* ───────────────────────── 앱 ───────────────────────── */
     function App() {
-      const [stage, setStage] = useState(0);
-      const [tutIdx, setTutIdx] = useState(0);
-
-      const [secretX, setSecretX] = useState(1);
-      const [initialState, setInitialState] = useState(null);
-      const [left, setLeft] = useState({ x: 0, num: 3 });
-      const [right, setRight] = useState({ x: 0, num: 3 });
-      
+      const [store, setStore] = useState(loadStore);
+      const [g, setG] = useState(() => { const p = parseHash(); return p ? newGame(3, 0, p, true) : newGame(0, 0); });
       const [targetSide, setTargetSide] = useState(null);
       const [stepSize, setStepSize] = useState(null);
+      const [msg, setMsg] = useState(null);                 // { text, kind: 'error' | 'info' }
+      const [poof, setPoof] = useState(null);
+      const [temp, setTemp] = useState(ZERO_TEMP);
+      const [animating, setAnimating] = useState(false);
+      const [modal, setModal] = useState(null);             // 'custom' | 'help' | null
+      const [showNote, setShowNote] = useState(false);
+      const [form, setForm] = useState({ lx: 2, lnum: 1, rx: 0, x: 3 });
+      const [shareLink, setShareLink] = useState('');
+      const [box, setBox] = useState({ w: 700, h: 400 });   // 저울을 그릴 수 있는 실제 공간
+      const [narrow, setNarrow] = useState(() => window.innerWidth <= 900);
+      const stageRef = useRef(null);
+      const pidRef = useRef(g.pid); pidRef.current = g.pid;
+      const undoRef = useRef(null);
 
-      const [moves, setMoves] = useState(0);
-      const [optimalMoves, setOptimalMoves] = useState(1);
-      const [lastActionKey, setLastActionKey] = useState(null);
-      
-      // ★ 로컬 스토리지 연동으로 새로고침해도 별점과 콤보 유지
-      const [totalStars, setTotalStars] = useState(() => Number(localStorage.getItem('math_scale_stars') || 0));
-      const [streak, setStreak] = useState(() => Number(localStorage.getItem('math_scale_streak') || 0));
-      const [bestStarsThisProb, setBestStarsThisProb] = useState(0);
-      const [muted, setMuted] = useState(false);
+      useEffect(() => { saveStore(store); SoundFX.muted = !!store.muted; }, [store]);
 
-      const [msg, setMsg] = useState("");
-      const [poofSide, setPoofSide] = useState(null);
-      const [tempBalloons, setTempBalloons] = useState({ left: 0, right: 0, leftX: 0, rightX: 0 });
-      const [isAnimating, setIsAnimating] = useState(false);
-      const [history, setHistory] = useState([]);
-      const [multiScales, setMultiScales] = useState(null);
-
-      // 모바일 화면 크기 측정 및 모달 상태
-      const [winSize, setWinSize] = useState({ w: window.innerWidth, h: window.innerHeight });
-      const [showMobileNote, setShowMobileNote] = useState(false);
-      const [showCustomModal, setShowCustomModal] = useState(false);
-      const [customForm, setCustomForm] = useState({ lx: 2, lnum: 1, rx: 0, xval: 3 });
-
-      useEffect(() => {
-        const onResize = () => setWinSize({ w: window.innerWidth, h: window.innerHeight });
-        window.addEventListener('resize', onResize);
-        return () => window.removeEventListener('resize', onResize);
+      // 저울 영역의 실제 크기를 재서 배율을 정한다 (폭·높이 둘 다 넘치지 않게)
+      useLayoutEffect(() => {
+        const el = stageRef.current; if (!el) return;
+        const measure = () => { setBox({ w: el.clientWidth, h: el.clientHeight }); setNarrow(window.innerWidth <= 900); };
+        measure();
+        let ro = null;
+        if (window.ResizeObserver) { ro = new ResizeObserver(measure); ro.observe(el); }
+        window.addEventListener('resize', measure);
+        return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', measure); };
       }, []);
 
       useEffect(() => {
-        localStorage.setItem('math_scale_stars', totalStars);
-        localStorage.setItem('math_scale_streak', streak);
-      }, [totalStars, streak]);
-
-      // ★ 기기 화면 폭과 높이에 맞춰 저울의 배율(scaleFactor)을 정밀 자동 계산
-      const isMobile = winSize.w <= 900;
-      const mainScaleFactor = isMobile
-        ? Math.min(0.85, Math.max(0.48, (winSize.w - 28) / 580, (winSize.h - 380) / 310))
-        : Math.min(1.06, Math.max(0.75, (winSize.w - 360) / 600));
-      const miniScaleFactor = isMobile
-        ? Math.min(0.38, Math.max(0.24, (winSize.w * 0.44) / 580))
-        : 0.41;
-
-      const isGiftBoxMode = stage === 0 && TUTORIAL_STEPS[tutIdx]?.isGiftBox;
-
-      const getOptimal = (l, r) => {
-        let steps = 0;
-        if (l.x !== 0 && r.x !== 0) steps += 1;
-        const xOnLeft = Math.abs(l.x) >= Math.abs(r.x);
-        if (xOnLeft && l.num !== 0) steps += 1;
-        else if (!xOnLeft && r.num !== 0) steps += 1;
-        if (Math.abs(l.x - r.x) > 1) steps += 1;
-        return Math.max(1, steps);
-      };
-
-      const resetSelections = () => {
-        setTargetSide(null);
-        setStepSize(null);
-      };
-
-      const loadTutorialStep = (idx) => {
-        const t = TUTORIAL_STEPS[idx];
-        setSecretX(t.secretVal || 1);
-        setLeft({ ...t.initLeft }); setRight({ ...t.initRight });
-        setInitialState({ left: { ...t.initLeft }, right: { ...t.initRight } });
-        resetSelections();
-        setOptimalMoves(1); setMoves(0); setLastActionKey(null);
-        setMultiScales(null); setBestStarsThisProb(0); setMsg("");
-        setTempBalloons({ left: 0, right: 0, leftX: 0, rightX: 0 }); setIsAnimating(false);
-        const lW = t.initLeft.x * (t.secretVal || 1) + t.initLeft.num;
-        const rW = t.initRight.x * (t.secretVal || 1) + t.initRight.num;
-        const signStr = lW === rW ? '=' : '>';
-        setHistory([{ action: t.title, eq: `${formatSide(t.initLeft, t.isGiftBox)} ${signStr} ${formatSide(t.initRight, t.isGiftBox)}` }]);
-      };
-
-      const generateProblem = (currentStage) => {
-        if (currentStage === 0) {
-          loadTutorialStep(0); setTutIdx(0); return;
-        }
-        let xVal, l, r;
-        // 직전 문제와 완전히 똑같은 식이 연속으로 나오지 않도록 중복 방지 루프
-        for (let attempt = 0; attempt < 5; attempt++) {
-          xVal = rand(1, 4);
-          l = { x: 0, num: 0 }; r = { x: 0, num: 0 };
-
-          if (currentStage === 1) {
-            const a = rand(1, 5);
-            l = { x: 1, num: a }; r = { x: 0, num: xVal + a };
-          } else if (currentStage === 2) {
-            const a = rand(2, 3);
-            l = { x: a, num: 0 }; r = { x: 0, num: a * xVal };
-          } else if (currentStage === 3) {
-            const a = rand(2, 3), b = rand(1, 4);
-            l = { x: a, num: b }; r = { x: 0, num: a * xVal + b };
-          } else if (currentStage === 4) {
-            const c = rand(1, 2), a = c + rand(1, 2), b = rand(1, 4);
-            const d = (a - c) * xVal + b;
-            l = { x: a, num: b }; r = { x: c, num: d };
-          } else if (currentStage === 5) {
-            const a = rand(1, 3), b = rand(-4, -1);
-            const c = a > 1 ? rand(0, a - 1) : 0;
-            const d = (a - c) * xVal + b;
-            l = { x: a, num: b }; r = { x: c, num: d };
-          }
-          if (!initialState || l.x !== initialState.left.x || l.num !== initialState.left.num || r.num !== initialState.right.num) break;
-        }
-
-        setSecretX(xVal);
-        setLeft(l); setRight(r);
-        setInitialState({ left: { ...l }, right: { ...r } });
-        setOptimalMoves(getOptimal(l, r));
-        resetSelections();
-        setMoves(0); setLastActionKey(null);
-        setMultiScales(null); setBestStarsThisProb(0); setMsg("");
-        setTempBalloons({ left: 0, right: 0, leftX: 0, rightX: 0 }); setIsAnimating(false);
-        setHistory([{ action: "처음 주어진 방정식", eq: `${formatSide(l)} = ${formatSide(r)}` }]);
-      };
-
-      // 선생님/학생 직접 문제 만들기 적용 함수
-      const applyCustomProblem = () => {
-        const xVal = Math.max(1, Math.min(6, Number(customForm.xval) || 2));
-        const lx = Math.max(1, Math.min(4, Number(customForm.lx) || 1));
-        const lnum = Math.max(-5, Math.min(6, Number(customForm.lnum) || 0));
-        const rx = Math.max(0, Math.min(lx - 1, Number(customForm.rx) || 0));
-        const rnum = (lx - rx) * xVal + lnum;
-
-        const l = { x: lx, num: lnum };
-        const r = { x: rx, num: rnum };
-        if (stage === 0) setStage(3);
-        setSecretX(xVal);
-        setLeft(l); setRight(r);
-        setInitialState({ left: { ...l }, right: { ...r } });
-        setOptimalMoves(getOptimal(l, r));
-        resetSelections();
-        setMoves(0); setLastActionKey(null);
-        setMultiScales(null); setBestStarsThisProb(0); setMsg("");
-        setHistory([{ action: "✏️ 직접 만든 방정식", eq: `${formatSide(l)} = ${formatSide(r)}` }]);
-        setShowCustomModal(false);
-      };
-
-      useEffect(() => { generateProblem(stage); }, [stage]);
-
-      const leftWeight = left.x * secretX + left.num;
-      const rightWeight = right.x * secretX + right.num;
-      const weightDiff = rightWeight - leftWeight;
-      const tiltAngle = Math.max(-18, Math.min(18, weightDiff * 4));
-
-      const isCleared = stage === 0
-        ? TUTORIAL_STEPS[tutIdx].checkClear(left, right, !!multiScales)
-        : (!multiScales && leftWeight === rightWeight && 
-          ((left.x === 1 && left.num === 0 && right.x === 0) || 
-           (right.x === 1 && right.num === 0 && left.x === 0)));
-
-      const getEarnedStars = (m) => m <= optimalMoves ? 3 : (m <= optimalMoves + 2 ? 2 : 1);
-
-      useEffect(() => {
-        if (isCleared) {
-          SoundFX.winFanfare();
-          const stars = stage === 0 ? 3 : getEarnedStars(moves);
-          if (stars > bestStarsThisProb) {
-            setTotalStars(prev => prev + (stars - bestStarsThisProb));
-            setBestStarsThisProb(stars);
-          }
-          if (stars === 3) {
-            setStreak(prev => prev + 1);
-            if (window.confetti) window.confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
-          } else if (bestStarsThisProb === 0) setStreak(0);
-        }
-      }, [isCleared]);
-
-      const isAllScalesEqualAndBalanced = () => {
-        if (!multiScales || multiScales.length < 2) return false;
-        const first = multiScales[0];
-        if (first.left.x === 0 && first.left.num === 0 && first.right.x === 0 && first.right.num === 0) return false;
-        const wL = first.left.x * secretX + first.left.num;
-        const wR = first.right.x * secretX + first.right.num;
-        if (wL !== wR) return false;
-        return multiScales.every(s =>
-          s.left.x === first.left.x &&
-          s.left.num === first.left.num &&
-          s.right.x === first.right.x &&
-          s.right.num === first.right.num
-        );
-      };
-
-      const handleAddEmptyScale = () => {
-        if (isCleared || isAnimating) return;
-        if (!multiScales) {
-          if (leftWeight !== rightWeight) {
-            SoundFX.error();
-            setMsg("⚠️ 저울이 수평(=)일 때만 빈 저울을 가져와 나누어 담을 수 있어요! ([🔄 리셋]으로 수평을 맞춰보세요)");
-            return;
-          }
-          SoundFX.divideMagic();
-          if (lastActionKey !== 'split-session') {
-            setMoves(prev => prev + 1);
-            setLastActionKey('split-session');
-          }
-          setMultiScales([
-            { left: { ...left }, right: { ...right } },
-            { left: { x: 0, num: 0 }, right: { x: 0, num: 0 } }
-          ]);
-          setMsg("");
-        } else {
-          if (multiScales.length >= 4) {
-            SoundFX.error();
-            setMsg("⚠️ 빈 저울은 최대 4대까지만 놓을 수 있어요!");
-            return;
-          }
-          SoundFX.divideMagic();
-          setMultiScales(prev => [
-            ...prev,
-            { left: { x: 0, num: 0 }, right: { x: 0, num: 0 } }
-          ]);
-        }
-      };
-
-      const handleMultiScaleItemClick = (scaleIdx, side, type) => {
-        if (!multiScales) return;
-        const currentScale = multiScales[scaleIdx];
-        const currentVal = currentScale[side][type];
-        if (currentVal === 0) return;
-
-        const sign = currentVal > 0 ? 1 : -1;
-        SoundFX.moveItem();
-
-        setMultiScales(prev => {
-          const next = prev.map(s => ({ left: { ...s.left }, right: { ...s.right } }));
-          let targetIdx = 0;
-
-          if (scaleIdx === 0) {
-            let minVal = Infinity;
-            targetIdx = 1;
-            for (let i = 1; i < next.length; i++) {
-              const v = Math.abs(next[i][side][type]);
-              if (v < minVal) { minVal = v; targetIdx = i; }
-            }
-          } else {
-            targetIdx = 0;
-          }
-
-          next[scaleIdx][side][type] -= sign;
-          next[targetIdx][side][type] += sign;
-          return next;
-        });
-      };
-
-      const confirmEqualSplit = () => {
-        if (!isAllScalesEqualAndBalanced()) return;
-        SoundFX.heavyDrop();
-        const divisor = multiScales.length;
-        const nextL = { ...multiScales[0].left };
-        const nextR = { ...multiScales[0].right };
-        setLeft(nextL);
-        setRight(nextR);
-        setHistory(prev => [...prev, {
-          action: `저울 ${divisor}대에 똑같이 나눠 담기 (÷${divisor})`,
-          eq: `${formatSide(nextL, isGiftBoxMode)} = ${formatSide(nextR, isGiftBoxMode)}`
-        }]);
-        setMultiScales(null);
-        resetSelections();
-        setMsg("");
-      };
-
-      const cancelSplitMode = () => {
-        if (!multiScales) return;
-        SoundFX.balloonFloat();
-        const totalL = { x: 0, num: 0 }, totalR = { x: 0, num: 0 };
-        multiScales.forEach(s => {
-          totalL.x += s.left.x; totalL.num += s.left.num;
-          totalR.x += s.right.x; totalR.num += s.right.num;
-        });
-        setLeft(totalL); setRight(totalR);
-        setMultiScales(null);
-        setMsg("");
-      };
-
-      const getSmartGuide = () => {
-        if (multiScales) {
-          const n = multiScales.length;
-          if (isAllScalesEqualAndBalanced()) {
-            return {
-              badge: `✨ ${n}대 저울 공평 분배 성공!`,
-              title: `모든 저울이 똑같이 [ ${formatSide(multiScales[0].left, isGiftBoxMode)} = ${formatSide(multiScales[0].right, isGiftBoxMode)} ] 로 수평을 이루었습니다!`,
-              sub: "아래의 [✨ 똑같이 나눴어요! (저울 1대만 남기기)] 버튼을 눌러 마무리하세요."
-            };
-          }
-          return {
-            badge: `⚖️ 빈 저울에 직접 나누어 담기 (현재 저울 ${n}대)`,
-            title: `1번 저울의 상자와 추를 터치(클릭)해서 ${n}대의 저울이 모두 똑같아지도록 옮겨 담아보세요!`,
-            sub: "저울 대수가 더 필요하면 [➕ 빈 저울 더 가져오기]를 누르세요."
-          };
-        }
-        if (stage === 0) {
-          const t = TUTORIAL_STEPS[tutIdx];
-          if (tutIdx === 3 && leftWeight !== rightWeight) {
-            return {
-              badge: "🚨 한쪽에서만 빼면 수평이 깨져요!",
-              title: "오른쪽에서만 추를 빼면 저울이 기울어져 버려요!",
-              sub: "[🔄 리셋]을 눌러 원래대로 돌린 뒤, [⚖️ 빈 저울 가져오기]로 양쪽을 똑같이 나누어 담아보세요!"
-            };
-          }
-          return { badge: `🌟 등식의 성질 연습 (${t.step}/4)`, title: t.instruction, sub: t.subHint };
-        }
-        if (leftWeight !== rightWeight) {
-          return {
-            badge: "🚨 평형이 깨졌어요!",
-            title: "저울이 기울어져 등식(=)이 깨졌습니다!",
-            sub: "반대쪽 접시에도 똑같이 해주거나 [🔄 리셋] 후 다시 시도해 보세요."
-          };
-        }
-        if (left.x !== 0 && right.x !== 0) {
-          return {
-            badge: "🎯 1단계 목표: x 상자 한쪽으로 모으기",
-            title: "양쪽 접시에 모두 x 상자가 있습니다. 한쪽에만 x 상자가 남으려면 어떻게 해야 할까요?",
-            sub: "하단에서 [① 대상]과 [② 개수]를 직접 선택한 뒤 x 상자를 덜어내 보세요."
-          };
-        }
-        const xPlate = left.x !== 0 ? left : right;
-        if (xPlate.num !== 0) {
-          return {
-            badge: "🎯 현재 목표: x 상자 옆의 방해꾼 없애기",
-            title: "[📦 x 상자]만 혼자 남도록 같은 접시에 있는 숫자 추(또는 풍선)를 없애보세요!",
-            sub: "어느 접시(대상)에서 몇 개(개수)를 더하거나 풍선(-)을 달아야 수평을 유지하며 없앨 수 있을까요?"
-          };
-        }
-        if (Math.abs(xPlate.x) > 1) {
-          return {
-            badge: "🎯 마지막 목표: x 상자 1개의 무게 찾기",
-            title: `접시에 x 상자가 여러 개 있습니다. 상자 1개의 무게를 알려면 저울이 총 몇 대 필요할까요?`,
-            sub: "하단의 [⚖️ 빈 저울 가져오기]를 눌러 직접 나누어 담아보세요!"
-          };
-        }
-        return {
-          badge: "🎉 목표 달성!",
-          title: `접시에 x 상자 1개만 남았습니다! x = ${secretX}`,
-          sub: "양변에 똑같은 조작을 하여 미지수 x의 값을 구하는 것이 방정식을 푸는 것입니다."
+        const onKey = e => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/input|textarea/i.test(e.target.tagName)) { e.preventDefault(); undoRef.current && undoRef.current(); }
+          if (e.key === 'Escape') { setModal(null); setShowNote(false); }
         };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+      }, []);
+
+      /* ── 지금 상태에서 계산되는 값들 ── */
+      const step = g.stage === 0 && !g.custom ? TUTORIAL[g.tutIdx] : null;
+      const gift = !!(step && step.gift);
+      const { left, right, secret, multi } = g;
+      const lW = weightOf(left, secret), rW = weightOf(right, secret);
+      const balanced = lW === rW;
+      const hasBoxes = g.init.l.x !== 0 || g.init.r.x !== 0;
+      const solvedForm = (left.x === 1 && left.num === 0 && right.x === 0) || (right.x === 1 && right.num === 0 && left.x === 0);
+      const cleared = !multi && !animating && (step ? step.check(left, right) : (balanced && solvedForm));
+      const earned = step ? 3 : starsFor(g.moves, g.optimal);
+      const tools = {
+        x: g.custom || g.stage >= 4,
+        split: g.custom || g.stage >= 2 || !!(step && step.split),
+        negate: g.custom || g.stage >= 4,
+        mul: !!(step && step.mul)
       };
+      const locked = !!multi || cleared || animating;
+      const ready = !!targetSide && !!stepSize && !animating;
 
-      const triggerEffects = (sideMode, type, amount) => {
-        const checkCancel = (oldVal, addVal) => (oldVal < 0 && addVal > 0) || (oldVal > 0 && addVal < 0);
-        let lCancel = (sideMode === 'left' || sideMode === 'both') && checkCancel(left[type], amount);
-        let rCancel = (sideMode === 'right' || sideMode === 'both') && checkCancel(right[type], amount);
+      const say = (text, kind) => setMsg({ text, kind: kind || 'error' });
+      const fail = text => { SoundFX.error(); say(text, 'error'); };
+      const clearSel = () => { setTargetSide(null); setStepSize(null); };
+      const resetFx = () => { setTemp(ZERO_TEMP); setPoof(null); setAnimating(false); };
 
-        if (lCancel || rCancel) {
-          SoundFX.zeroPairPoof();
-          setPoofSide(lCancel && rCancel ? 'both' : (lCancel ? 'left' : 'right'));
-          setTimeout(() => setPoofSide(null), 550);
-        } else {
-          if (amount > 0) SoundFX.heavyDrop(); else SoundFX.balloonFloat();
-        }
+      // 상태를 바꿀 때마다 직전 상태를 쌓아 둔다 → [↩ 되돌리기]
+      const commit = fields => setG(cur => ({ ...cur, past: [...cur.past, snapshot(cur)].slice(-80), ...fields }));
+      const startGame = next => { resetFx(); clearSel(); setMsg(null); setG(next); };
+
+      const goStage = id => startGame(id === 0 ? newGame(0, 0) : newGame(id, 0, makeProblem(id, null)));
+      const newProblem = () => startGame(newGame(g.stage === 0 ? 3 : g.stage, 0, makeProblem(g.stage === 0 ? 3 : g.stage, g.custom ? null : g.init)));
+      const handleNext = () => {
+        if (step) { if (g.tutIdx < TUTORIAL.length - 1) startGame(newGame(0, g.tutIdx + 1)); else goStage(1); }
+        else newProblem();
       };
-
-      const handleAction = (type, dir, customSide = null, customStep = null) => {
-        if (multiScales || isCleared || isAnimating) return;
-        setMsg("");
-
-        const sMode = customSide || targetSide;
-        const actualStep = customStep !== null ? customStep : stepSize;
-
-        if (!sMode || !actualStep) {
-          SoundFX.error();
-          setMsg("⚠️ 먼저 하단에서 [① 대상(어느 접시)]과 [② 개수(몇 개)]를 직접 선택해 주세요!");
-          return;
-        }
-
-        if (stage === 0 && tutIdx === 3 && type === 'num' && dir < 0) {
-          if ((sMode === 'left' || sMode === 'both') && left.num < actualStep) {
-            SoundFX.error();
-            setMsg("💡 왼쪽 접시에는 숫자 추가 없어서 뺄 수 없어요! (우변만 빼면 저울이 기울어지겠죠? 빈 저울에 나누어 담아보세요!)");
-            return;
-          }
-        }
-
-        const amount = dir * actualStep;
-        const nextL = (sMode === 'left' || sMode === 'both') ? { ...left, [type]: left[type] + amount } : left;
-        const nextR = (sMode === 'right' || sMode === 'both') ? { ...right, [type]: right[type] + amount } : right;
-
-        if (stage > 0 && nextL.x === 0 && nextR.x === 0) {
-          SoundFX.error();
-          setMsg("⚠️ 앗! 주인공인 [📦 x 상자]까지 전부 없애버리면 x의 무게를 구할 수 없어요!");
-          return;
-        }
-
-        const currentKey = `${sMode}-${type}-${dir > 0 ? 'pos' : 'neg'}`;
-        if (lastActionKey !== currentKey) {
-          setMoves(prev => prev + 1);
-          setLastActionKey(currentKey);
-        }
-
-        const itemLabel = type === 'x' ? `${Math.abs(amount) === 1 ? '' : Math.abs(amount)}x` : Math.abs(amount);
-        const sideLabel = sMode === 'both' ? '양변에' : (sMode === 'left' ? '좌변에' : '우변에');
-        const actLabel = `${sideLabel} ${itemLabel} ${amount > 0 ? '더하기(+)' : '풍선 달아 빼기(-)'}`;
-        const nLW = nextL.x * secretX + nextL.num;
-        const nRW = nextR.x * secretX + nextR.num;
-        const signStr = nLW === nRW ? '=' : (nLW > nRW ? '>' : '<');
-
-        // ★ 양수 추(+1) 또는 양수 상자(+x)에 마이너스 풍선을 달아 빼는 경우: 0.6초간 풍선 매달림 후 펑!
-        const isAddingBalloonToPosItem = 
-          dir < 0 && 
-          (((sMode === 'left' || sMode === 'both') && left[type] > 0) || 
-           ((sMode === 'right' || sMode === 'both') && right[type] > 0));
-
-        resetSelections();
-
-        if (isAddingBalloonToPosItem) {
-          setIsAnimating(true);
-          SoundFX.balloonFloat();
-          if (type === 'num') {
-            setTempBalloons({
-              left: (sMode === 'left' || sMode === 'both') ? actualStep : 0,
-              right: (sMode === 'right' || sMode === 'both') ? actualStep : 0,
-              leftX: 0, rightX: 0
-            });
-          } else {
-            setTempBalloons({
-              left: 0, right: 0,
-              leftX: (sMode === 'left' || sMode === 'both') ? actualStep : 0,
-              rightX: (sMode === 'right' || sMode === 'both') ? actualStep : 0
-            });
-          }
-
-          setTimeout(() => {
-            SoundFX.zeroPairPoof();
-            setTempBalloons({ left: 0, right: 0, leftX: 0, rightX: 0 });
-            setPoofSide(sMode);
-            setTimeout(() => setPoofSide(null), 550);
-
-            setLeft(nextL);
-            setRight(nextR);
-            setHistory(prev => [...prev, { action: actLabel, eq: `${formatSide(nextL, isGiftBoxMode)} ${signStr} ${formatSide(nextR, isGiftBoxMode)}` }]);
-            setIsAnimating(false);
-          }, 600);
-        } else {
-          triggerEffects(sMode, type, amount);
-          setLeft(nextL);
-          setRight(nextR);
-          setHistory(prev => [...prev, { action: actLabel, eq: `${formatSide(nextL, isGiftBoxMode)} ${signStr} ${formatSide(nextR, isGiftBoxMode)}` }]);
-        }
-      };
-
-      const handleItemDirectClick = (clickedSide, type, dir) => {
-        if (type === 'x' && stage < 4) {
-          SoundFX.error();
-          setMsg("💡 상자는 클릭해서 그냥 없앨 수 없어요! 빈 저울을 가져와 나누어 담아보세요.");
-          return;
-        }
-        handleAction(type, dir, clickedSide, 1);
-      };
-
       const handleReset = () => {
-        if (stage === 0) { loadTutorialStep(tutIdx); return; }
-        if (initialState) {
-          SoundFX.balloonFloat();
-          setLeft({ ...initialState.left }); setRight({ ...initialState.right });
-          resetSelections();
-          setMoves(0); setLastActionKey(null); setMultiScales(null); setMsg("");
-          setTempBalloons({ left: 0, right: 0, leftX: 0, rightX: 0 }); setIsAnimating(false);
-          setHistory([{ action: "처음 주어진 방정식", eq: `${formatSide(initialState.left)} = ${formatSide(initialState.right)}` }]);
+        SoundFX.float(); resetFx(); clearSel(); setMsg(null);
+        setG(cur => ({ ...cur, left: { ...cur.init.l }, right: { ...cur.init.r }, moves: 0, lastKey: null, multi: null, past: [], log: [cur.log[0]] }));
+      };
+      const handleUndo = () => {
+        if (animating || !g.past.length) return;
+        SoundFX.move(); clearSel(); setMsg(null);
+        setG(cur => { if (!cur.past.length) return cur; const prev = cur.past[cur.past.length - 1]; return { ...cur, ...prev, past: cur.past.slice(0, -1) }; });
+      };
+      undoRef.current = handleUndo;
+
+      /* ── 클리어 처리: 별·콤보는 문제당 한 번만 ── */
+      useEffect(() => {
+        if (!cleared) return;
+        SoundFX.win();
+        if (earned === 3) confetti();
+        if (step) {
+          if (!store.tut[g.tutIdx]) setStore(s => ({ ...s, stars: s.stars + 3, tut: { ...s.tut, [g.tutIdx]: true } }));
+          return;
         }
+        if (g.custom) return;                       // 직접 만든 문제는 연습용 (별 없음)
+        const gain = Math.max(0, earned - g.best);
+        const first = !g.counted;
+        if (gain || first) {
+          setStore(s => ({
+            ...s, stars: s.stars + gain,
+            streak: first ? (earned === 3 ? s.streak + 1 : 0) : s.streak,
+            solved: first ? { ...s.solved, [g.stage]: (s.solved[g.stage] || 0) + 1 } : s.solved
+          }));
+          setG(cur => cur.pid !== g.pid ? cur : { ...cur, best: Math.max(cur.best, earned), counted: true });
+        }
+      }, [cleared, g.pid]);
+
+      /* ── 조작: 더하기 / 풍선 달아 빼기 ── */
+      const handleAction = (type, dir, forceSide, forceStep) => {
+        if (locked) return;
+        setMsg(null);
+        const side = forceSide || targetSide, n = forceStep || stepSize;
+        if (!side || !n) return fail('먼저 아래에서 [① 대상(어느 접시)]과 [② 개수(몇 개)]를 골라 주세요!');
+        const onL = side !== 'right', onR = side !== 'left';
+        const amount = dir * n;
+        const nextL = onL ? { ...left, [type]: left[type] + amount } : left;
+        const nextR = onR ? { ...right, [type]: right[type] + amount } : right;
+
+        if (Math.abs(nextL[type]) > LIMIT[type] || Math.abs(nextR[type]) > LIMIT[type])
+          return fail(`접시가 꽉 찼어요! ${type === 'x' ? '상자는' : '추와 풍선은'} 한 접시에 ${LIMIT[type]}개까지만 올릴 수 있어요.`);
+        if (hasBoxes && nextL.x === 0 && nextR.x === 0)
+          return fail(`앗! 주인공인 ${gift ? '🎁 상자' : '📦 x 상자'}까지 전부 없애면 무게를 구할 수 없어요!`);
+
+        const key = `${side}-${type}-${dir > 0 ? 'pos' : 'neg'}`;
+        const sideLabel = side === 'both' ? '양변에' : (side === 'left' ? '좌변에만' : '우변에만');
+        const itemLabel = type === 'x' ? (n === 1 ? 'x' : n + 'x') : String(n);
+        const action = type === 'x'
+          ? `${sideLabel} ${itemLabel} ${dir > 0 ? '더하기 (+)' : '빼기 (−)'}`
+          : `${sideLabel} ${itemLabel} ${dir > 0 ? '더하기 (+)' : '빼기 (풍선 −)'}`;
+
+        // 양변에 같은 조작을 해서 한쪽의 항이 사라졌다면 → '이항'과 같은 결과임을 알려 준다
+        let note = null;
+        if (side === 'both' && hasBoxes && !step) {
+          const term = v => type === 'x' ? ((v < 0 ? '−' : '+') + (Math.abs(v) === 1 ? '' : Math.abs(v)) + 'x') : signed(v);
+          if (left[type] !== 0 && nextL[type] === 0 && left[type] === -amount) note = `💡 이항과 같아요: 좌변의 ${term(left[type])} → 우변에서는 ${term(amount)}`;
+          else if (right[type] !== 0 && nextR[type] === 0 && right[type] === -amount) note = `💡 이항과 같아요: 우변의 ${term(right[type])} → 좌변에서는 ${term(amount)}`;
+        }
+        const fields = {
+          left: nextL, right: nextR,
+          moves: g.lastKey === key ? g.moves : g.moves + 1, lastKey: key,
+          log: [...g.log, { action, eq: eqText(nextL, nextR, secret, gift), note }]
+        };
+        clearSel();
+
+        // 양수(추·상자)에 풍선을 달아 빼는 경우: 풍선이 잠깐 매달렸다가 함께 "펑!"
+        const balloonOnPositive = dir < 0 && ((onL && left[type] > 0) || (onR && right[type] > 0));
+        if (balloonOnPositive) {
+          const pid = g.pid;
+          setAnimating(true); SoundFX.float();
+          setTemp(type === 'num'
+            ? { left: onL ? n : 0, right: onR ? n : 0, leftX: 0, rightX: 0 }
+            : { left: 0, right: 0, leftX: onL ? n : 0, rightX: onR ? n : 0 });
+          setTimeout(() => {
+            if (pidRef.current !== pid) return;         // 그 사이 다른 문제로 넘어갔으면 무시
+            SoundFX.poof(); setTemp(ZERO_TEMP); setAnimating(false);
+            setPoof(side); setTimeout(() => { if (pidRef.current === pid) setPoof(null); }, 550);
+            commit(fields);
+          }, 600);
+          return;
+        }
+        const cancels = (old, add) => (old < 0 && add > 0) || (old > 0 && add < 0);
+        const lc = onL && cancels(left[type], amount), rc = onR && cancels(right[type], amount);
+        if (lc || rc) {
+          const pid = g.pid;
+          SoundFX.poof(); setPoof(lc && rc ? 'both' : (lc ? 'left' : 'right'));
+          setTimeout(() => { if (pidRef.current === pid) setPoof(null); }, 550);
+        } else if (amount > 0) SoundFX.drop(); else SoundFX.float();
+        commit(fields);
       };
 
-      const handleNextButton = () => {
-        if (stage === 0) {
-          if (tutIdx < TUTORIAL_STEPS.length - 1) {
-            const nextIdx = tutIdx + 1;
-            setTutIdx(nextIdx); loadTutorialStep(nextIdx);
-          } else {
-            setStage(1);
-          }
+      // 접시 위 물건을 직접 누르면 그 접시에서만 1개가 빠진다
+      const handleItemClick = (side, type) => {
+        if (locked) return;
+        if (type === 'x' && !tools.x) return fail('상자는 눌러서 그냥 없앨 수 없어요! ' + (tools.split ? '빈 저울을 가져와 나누어 담아 보세요.' : '숫자 쪽을 조작해 보세요.'));
+        const v = (side === 'left' ? left : right)[type];
+        handleAction(type, v > 0 ? -1 : 1, side, 1);
+      };
+
+      // 배로 늘리기 (등식의 성질 3)
+      const handleMultiply = () => {
+        if (locked) return;
+        setMsg(null);
+        if (!targetSide || !stepSize) return fail('먼저 [① 대상]과 [② 개수(몇 배)]를 골라 주세요!');
+        if (stepSize === 1) return fail('1배는 그대로예요. 2 이상을 골라 보세요.');
+        const k = stepSize, onL = targetSide !== 'right', onR = targetSide !== 'left';
+        const mul = p => ({ x: p.x * k, num: p.num * k });
+        const nextL = onL ? mul(left) : left, nextR = onR ? mul(right) : right;
+        if ([nextL, nextR].some(p => Math.abs(p.x) > LIMIT.x || Math.abs(p.num) > LIMIT.num)) return fail('그렇게 늘리면 접시에 다 올릴 수 없어요! 더 작은 수를 골라 보세요.');
+        const key = `${targetSide}-mul`;
+        SoundFX.magic(); clearSel();
+        commit({
+          left: nextL, right: nextR, moves: g.lastKey === key ? g.moves : g.moves + 1, lastKey: key,
+          log: [...g.log, { action: `${targetSide === 'both' ? '양변을' : (targetSide === 'left' ? '좌변만' : '우변만')} ${k}배로 늘리기 (×${k})`, eq: eqText(nextL, nextR, secret, gift) }]
+        });
+      };
+
+      // 양변에 −1 곱하기: 추 ↔ 풍선이 모두 뒤집힌다
+      const handleNegate = () => {
+        if (locked) return;
+        setMsg(null);
+        const neg = p => ({ x: -p.x || 0, num: -p.num || 0 });
+        const nextL = neg(left), nextR = neg(right);
+        SoundFX.magic(); clearSel();
+        commit({
+          left: nextL, right: nextR, moves: g.lastKey === 'negate' ? g.moves : g.moves + 1, lastKey: 'negate',
+          log: [...g.log, { action: '양변에 −1 곱하기 (부호 뒤집기)', eq: eqText(nextL, nextR, secret, gift) }]
+        });
+      };
+
+      /* ── 나눠 담기 (등식의 성질 4) ── */
+      const scales = multi ? multi.scales : null;
+      const splitReady = (() => {
+        if (!scales || scales.length < 2) return false;
+        const f = scales[0];
+        if (!f.left.x && !f.left.num && !f.right.x && !f.right.num) return false;
+        if (weightOf(f.left, secret) !== weightOf(f.right, secret)) return false;
+        return scales.every(s => s.left.x === f.left.x && s.left.num === f.left.num && s.right.x === f.right.x && s.right.num === f.right.num);
+      })();
+      const splitTotals = scales ? scales.reduce((t, s) => ({ lx: t.lx + s.left.x, ln: t.ln + s.left.num, rx: t.rx + s.right.x, rn: t.rn + s.right.num }), { lx: 0, ln: 0, rx: 0, rn: 0 }) : null;
+      const splitPossible = scales ? Object.values(splitTotals).every(v => v % scales.length === 0) : true;
+
+      const handleAddScale = () => {
+        if (cleared || animating) return;
+        setMsg(null);
+        if (!multi) {
+          if (!balanced) return fail('저울이 수평(=)일 때만 나누어 담을 수 있어요! [↩ 되돌리기]로 먼저 수평을 맞춰 보세요.');
+          SoundFX.magic(); clearSel();
+          const counted = g.lastKey !== 'split';
+          commit({
+            moves: counted ? g.moves + 1 : g.moves, lastKey: 'split',
+            multi: { scales: [{ left: { ...left }, right: { ...right } }, { left: { x: 0, num: 0 }, right: { x: 0, num: 0 } }] }
+          });
         } else {
-          generateProblem(stage);
+          if (scales.length >= MAX_SCALES) return fail(`저울은 최대 ${MAX_SCALES}대까지만 놓을 수 있어요!`);
+          SoundFX.magic();
+          commit({ multi: { scales: [...scales, { left: { x: 0, num: 0 }, right: { x: 0, num: 0 } }] } });
         }
       };
+      // idx번 저울의 물건 1개 옮기기: 1번 저울 → 가장 적게 담긴 저울 / 다른 저울 → 1번 저울
+      const moveSplitItem = (idx, side, type) => {
+        if (!scales) return;
+        const v = scales[idx][side][type];
+        if (v === 0) return;
+        const s = v > 0 ? 1 : -1;
+        let to = 0;
+        if (idx === 0) { let min = Infinity; to = 1; for (let i = 1; i < scales.length; i++) { const a = Math.abs(scales[i][side][type]); if (a < min) { min = a; to = i; } } }
+        const next = scales.map(sc => ({ left: { ...sc.left }, right: { ...sc.right } }));
+        next[idx][side][type] -= s; next[to][side][type] += s;
+        SoundFX.move(); setMsg(null);
+        commit({ multi: { scales: next } });
+      };
+      const confirmSplit = () => {
+        if (!splitReady) return;
+        const n = scales.length, nextL = { ...scales[0].left }, nextR = { ...scales[0].right };
+        SoundFX.drop(); clearSel(); setMsg(null);
+        commit({ left: nextL, right: nextR, multi: null, log: [...g.log, { action: `저울 ${n}대에 똑같이 나눠 담기 (÷${n})`, eq: eqText(nextL, nextR, secret, gift) }] });
+      };
+      const cancelSplit = () => {
+        if (!multi) return;
+        SoundFX.float(); setMsg(null);
+        // 나눠 담기를 시작하기 직전 상태로 돌아간다 (횟수도 원래대로)
+        setG(cur => { let i = cur.past.length - 1; while (i >= 0 && cur.past[i].multi) i--; return i < 0 ? { ...cur, multi: null } : { ...cur, ...cur.past[i], past: cur.past.slice(0, i) }; });
+      };
 
-      const currentStars = stage === 0 ? 3 : getEarnedStars(moves);
-      const guide = getSmartGuide();
-      const splitReady = isAllScalesEqualAndBalanced();
-      const isActionReady = !!targetSide && !!stepSize && !isAnimating;
+      /* ── 안내 카드 ── */
+      const guide = (() => {
+        const boxName = gift ? '🎁 상자' : '📦 x 상자';
+        if (multi) {
+          const n = scales.length;
+          if (splitReady) return { kind: 'split', badge: `✨ 저울 ${n}대에 똑같이 나누기 성공!`, title: `모든 저울이 똑같이 [ ${fmt(scales[0].left, gift)} = ${fmt(scales[0].right, gift)} ] 로 수평이에요!`, sub: '아래의 [✨ 똑같이 나눴어요!] 버튼을 눌러 저울 1대만 남기세요.' };
+          if (!splitPossible) return { kind: 'warn', badge: `🤔 ${n}대로는 똑같이 나눌 수 없어요`, title: `지금 가진 상자와 추는 저울 ${n}대에 똑같이 나누어지지 않아요.`, sub: '[➕ 빈 저울 더 가져오기]로 대수를 바꾸거나, [✖ 나누기 취소] 후 먼저 다른 것을 정리해 보세요.' };
+          return { kind: 'split', badge: `⚖️ 빈 저울에 나누어 담기 (지금 ${n}대)`, title: `1번 저울의 물건을 옮겨서 저울 ${n}대가 모두 똑같아지게 만들어 보세요!`, sub: '아래 [옮기기] 버튼을 누르거나 저울 위 물건을 직접 눌러도 돼요. 잘못 옮겼으면 [↩ 되돌리기].' };
+        }
+        if (step) {
+          if (cleared) return { kind: 'tutorial', badge: `🌟 ${step.title}`, title: step.clear, sub: '[다음] 버튼을 눌러 계속하세요.' };
+          const c = step.coach && step.coach(left, right, balanced);
+          if (c) return { kind: 'warn', badge: '🚨 잠깐! 목표와 달라졌어요', title: c, sub: step.inst };
+          return { kind: 'tutorial', badge: `🌟 등식의 성질 연습 (${g.tutIdx + 1}/${TUTORIAL.length})`, title: step.inst, sub: step.sub };
+        }
+        if (!balanced) return { kind: 'warn', badge: '🚨 평형이 깨졌어요!', title: '저울이 기울어져 등식(=)이 깨졌습니다!', sub: '반대쪽 접시에도 똑같이 해 주거나, [↩ 되돌리기]로 한 단계 전으로 돌아가세요.' };
+        if (cleared) return { kind: '', badge: '🎉 목표 달성!', title: `접시에 x 상자 1개만 남았어요! x = ${sgn(secret)}`, sub: '양변에 똑같은 조작을 해서 x의 값을 구하는 것, 그것이 방정식을 푸는 것입니다.' };
+        if (left.x !== 0 && right.x !== 0) return { kind: '', badge: '🎯 지금 목표: x 상자를 한쪽으로 모으기', title: '양쪽 접시에 모두 x 상자가 있어요. 한쪽에만 남기려면 어떻게 해야 할까요?', sub: '[① 대상]과 [② 개수]를 고른 뒤 [📦 −x]로 양쪽에서 똑같이 덜어내 보세요.' };
+        const xp = left.x !== 0 ? left : right;
+        if (xp.num !== 0) return { kind: '', badge: '🎯 지금 목표: x 상자 옆의 방해꾼 없애기', title: `x 상자만 남도록, 같은 접시에 있는 ${xp.num > 0 ? '숫자 추' : '풍선'}(${signed(xp.num)})를 없애 보세요!`, sub: xp.num > 0 ? '어느 접시에 풍선(−)을 몇 개 달아야 수평을 유지하면서 없앨 수 있을까요?' : '풍선(−1)은 추(+1)를 올리면 함께 사라져요. 어느 접시에 몇 개를 올릴까요?' };
+        if (xp.x === -1) return { kind: '', badge: '🎯 마지막 목표: −x 를 x 로 바꾸기', title: `−x 풍선 상자만 남았어요. x 의 값을 알려면 부호를 뒤집어야 해요.`, sub: '[🔁 ×(−1)] 버튼으로 양변의 부호를 한꺼번에 뒤집어 보세요.' };
+        if (Math.abs(xp.x) > 1) return { kind: '', badge: '🎯 마지막 목표: x 상자 1개의 무게 찾기', title: `x 상자가 ${Math.abs(xp.x)}개 있어요. 상자 1개의 무게를 알려면 저울이 모두 몇 대 필요할까요?`, sub: '[⚖️ 빈 저울 가져오기]를 눌러 똑같이 나누어 담아 보세요!' };
+        return { kind: '', badge: '🎯 거의 다 왔어요', title: '한쪽에는 x 상자 1개, 반대쪽에는 숫자만 남겨 보세요.', sub: '[↩ 되돌리기]로 한 단계씩 돌아갈 수 있어요.' };
+      })();
 
-      return (
-        <div className="game-window">
-          {/* 1. 상단 바 */}
-          <div className="header-bar">
-            <div className="brand">⚖️ 양팔저울 방정식</div>
-            <div className="stage-nav">
-              {STAGES.map(s => (
-                <button
-                  key={s.id}
-                  className={`stage-pill ${s.isTutorial ? 'tutorial-pill' : ''} ${stage === s.id ? 'active' : ''}`}
-                  onClick={() => setStage(s.id)}
-                >
-                  {s.name}
-                </button>
-              ))}
+      // 접시 아래 목표 표시 (x가 더 많은 쪽이 "x만 남기기")
+      const roleTags = (hasBoxes && !step) || (step && step.split) ? (() => {
+        const xLeft = Math.abs(left.x) >= Math.abs(right.x);
+        return { left: xLeft ? 'x' : 'num', right: xLeft ? 'num' : 'x' };
+      })() : null;
+
+      /* ── 저울 배율 ── */
+      const mainScale = clamp(Math.min(box.w / (BASE_W + 10), (box.h - 26) / BASE_H), 0.3, 1.15);
+      const miniScale = (() => {
+        if (!scales) return 0.4;
+        const n = scales.length;
+        const cols = box.w < 560 ? Math.min(n, 2) : (n <= 4 ? n : 3);
+        const rows = Math.ceil(n / cols);
+        const cw = (box.w - 10 * (cols - 1) - 8) / cols - 26;
+        const ch = (box.h - (narrow ? 120 : 70)) / rows - 62;
+        return clamp(Math.min(cw / BASE_W, ch / (BASE_H - MINI_CROP)), 0.2, 0.62);
+      })();
+
+      /* ── 문제 만들기 / 공유 ── */
+      const customProb = buildCustom(form.lx, form.lnum, form.rx, form.x);
+      const applyCustom = () => {
+        if (customProb.error) return;
+        setModal(null); setShareLink('');
+        startGame(newGame(g.stage === 0 ? 3 : g.stage, 0, customProb, true));
+      };
+      const makeLink = () => {
+        if (customProb.error) return;
+        const { l, r } = customProb;
+        const url = location.href.split('#')[0] + `#q=${l.x},${l.num},${r.x},${r.num}`;
+        setShareLink(url);
+        try { navigator.clipboard.writeText(url).then(() => say('문제 링크를 복사했어요! 학생들에게 붙여넣어 보내세요.', 'info'), () => {}); } catch (e) {}
+      };
+      const copyNote = () => {
+        const lines = g.log.map((it, i) => (i === 0 ? '[시작] ' : `[${i}] ${it.action}\n     `) + it.eq);
+        if (cleared && (hasBoxes || gift)) lines.push(`∴ ${gift ? '🎁' : 'x'} = ${sgn(secret)}`);
+        try { navigator.clipboard.writeText(lines.join('\n')).then(() => say('풀이 과정을 복사했어요.', 'info'), () => say('복사하지 못했어요. 브라우저 권한을 확인해 주세요.')); }
+        catch (e) { say('이 브라우저에서는 복사를 지원하지 않아요.'); }
+      };
+      const resetRecords = () => { setStore(s => ({ stars: 0, streak: 0, solved: {}, tut: {}, muted: s.muted })); setModal(null); say('기록을 모두 지웠어요.', 'info'); };
+
+      const tutAllDone = TUTORIAL.every((_, i) => store.tut[i]);
+      const nextLabel = step ? (g.tutIdx < TUTORIAL.length - 1 ? `다음 미션 (${g.tutIdx + 2}/${TUTORIAL.length}) ▶` : '🚀 Stage 1 출발! ▶') : '다음 문제 ▶';
+      const starRow = n => [1, 2, 3].map(i => html`<span style=${{ color: n >= i ? '#f59e0b' : '#cbd5e1' }}>★</span>`);
+      const pick = fn => () => { SoundFX.select(); fn(); setMsg(null); };
+
+      return html`
+        <div class="game-window">
+          <header class="header-bar">
+            <div class="brand">⚖️ 양팔저울 <span class="long">방정식</span></div>
+            <nav class="stage-nav" aria-label="스테이지 선택">
+              ${STAGES.map(s => html`
+                <button key=${s.id} class=${'stage-pill' + (s.tutorial ? ' tutorial-pill' : '') + (g.stage === s.id && !g.custom ? ' active' : '')}
+                  aria-current=${g.stage === s.id && !g.custom ? 'true' : null} onClick=${() => goStage(s.id)}>
+                  ${s.name}${s.tutorial ? (tutAllDone ? html`<span class="done">✓</span>` : null) : (store.solved[s.id] ? html`<span class="done">✓${store.solved[s.id]}</span>` : null)}
+                </button>`)}
+            </nav>
+            <div class="header-stats">
+              <div class="stat-chip" title="모은 별"><span style="color:#facc15">★</span> ${store.stars}</div>
+              <div class="stat-chip" title="별 3개 연속 기록">🔥 ${store.streak}</div>
+              <button class="icon-btn" aria-label="문제 만들기" onClick=${() => { setShareLink(''); setModal('custom'); }}>✏️ <span class="long">문제 만들기</span></button>
+              <button class="icon-btn mobile-only-btn" onClick=${() => setShowNote(true)}>📓 노트(${g.log.length - 1})</button>
+              <button class="icon-btn" aria-label="도움말" onClick=${() => setModal('help')}>❓</button>
+              <button class="icon-btn" aria-label=${store.muted ? '소리 켜기' : '소리 끄기'} onClick=${() => setStore(s => ({ ...s, muted: !s.muted }))}>${store.muted ? '🔇' : '🔊'}</button>
             </div>
-            <div className="header-stats">
-              <div className="stat-chip"><span style={{color:'#facc15'}}>★</span> {totalStars}</div>
-              <div className="stat-chip">🔥 {streak}</div>
-              <button className="icon-btn" onClick={() => setShowCustomModal(true)} title="직접 방정식 문제 만들기">
-                ✏️ 문제 만들기
-              </button>
-              <button className="icon-btn mobile-only-btn" onClick={() => setShowMobileNote(true)}>
-                📓 노트({history.length - 1})
-              </button>
-              <button className="icon-btn" onClick={() => { SoundFX.muted = !muted; setMuted(!muted); }}>
-                {muted ? '🔇' : '🔊'}
-              </button>
-            </div>
+          </header>
+
+          <div class="main-workspace">
+            <main class="canvas-section">
+              <div class="canvas-hud">
+                <div class=${'goal-guide-card ' + (guide.kind === 'tutorial' ? 'tutorial-card' : guide.kind === 'split' ? 'split-card' : guide.kind === 'warn' ? 'warn-card' : '')} aria-live="polite">
+                  <div class="goal-badge">${guide.badge}</div>
+                  <div class="goal-title">${guide.title}</div>
+                  <div class="goal-sub">💡 ${guide.sub}</div>
+                </div>
+                <div class="hud-right-group">
+                  <div class="equation-hud" aria-label="지금의 식">
+                    <span>${fmt(left, gift)}</span>
+                    <span class=${'sign-badge ' + (balanced ? 'equal' : 'unequal')}>${cmp(left, right, secret)}</span>
+                    <span>${fmt(right, gift)}</span>
+                  </div>
+                  ${!step && html`
+                    <div class="moves-hud">
+                      <div class="count">조작: ${g.moves}회</div>
+                      <div class="target">${g.custom ? '연습 문제' : `★3 목표: ${g.optimal}회`}</div>
+                      <div class="stars">${starRow(earned)}</div>
+                    </div>`}
+                </div>
+              </div>
+
+              <div class="scale-stage-center" ref=${stageRef}>
+                ${cleared && html`
+                  <div class="clear-banner" role="status">
+                    <div style="font-size:1.5rem;white-space:nowrap">${earned === 3 ? '⭐⭐⭐' : earned === 2 ? '⭐⭐☆' : '⭐☆☆'}</div>
+                    <div class="txt">
+                      <div class="main">${step ? step.clear : `정답! x 상자 1개의 무게는 ${sgn(secret)} 입니다 🎉`}</div>
+                      ${!step && html`<div class="sub">조작 ${g.moves}회 (★3 목표 ${g.optimal}회)</div>`}
+                    </div>
+                    ${!step && earned < 3 && html`<button class="dock-btn d-xpos" onClick=${handleReset}>🔄 별3 재도전</button>`}
+                    <button class="dock-btn d-green pulse-highlight" onClick=${handleNext}>${nextLabel}</button>
+                  </div>`}
+                ${msg && !cleared && html`<div class=${'stage-toast ' + msg.kind} role="alert" onClick=${() => setMsg(null)}>${msg.kind === 'error' ? '⚠️ ' : '✅ '}${msg.text}</div>`}
+
+                ${!multi ? html`
+                  <${ScaleView} left=${left} right=${right} secret=${secret} tilt=${tiltOf(left, right, secret)}
+                    cleared=${cleared && (hasBoxes || gift)} poof=${poof} temp=${temp} onItem=${handleItemClick}
+                    gift=${gift} roleTags=${roleTags} scale=${mainScale} />
+                ` : html`
+                  <div class="multi-scales-workspace">
+                    <div class="mini-scales-container">
+                      ${scales.map((s, idx) => html`
+                        <div key=${idx} class=${'mini-scale-card' + (idx === 0 ? ' source-card' : '') + (splitReady ? ' equal-ready' : '')}>
+                          <div class="mini-badge">${idx === 0 ? '📦 1번 저울' : `⚖️ ${idx + 1}번 저울`}</div>
+                          <div class="mini-eq" style=${{ color: weightOf(s.left, secret) === weightOf(s.right, secret) ? '#047857' : '#b91c1c' }}>${eqText(s.left, s.right, secret, gift)}</div>
+                          <${ScaleView} left=${s.left} right=${s.right} secret=${secret} tilt=${tiltOf(s.left, s.right, secret)}
+                            gift=${gift} scale=${miniScale} crop=${MINI_CROP} onItem=${(side, type) => moveSplitItem(idx, side, type)} />
+                        </div>`)}
+                    </div>
+                    <div class="split-control-bar">
+                      ${!splitReady && html`
+                        <span class="lbl">1번 저울에서 옮기기:</span>
+                        ${scales[0].left.x !== 0 && html`<button class="dock-btn d-xpos" onClick=${() => moveSplitItem(0, 'left', 'x')}>왼쪽 ${gift ? '🎁' : '📦'} 1개</button>`}
+                        ${scales[0].left.num !== 0 && html`<button class="dock-btn d-pos" onClick=${() => moveSplitItem(0, 'left', 'num')}>왼쪽 ${scales[0].left.num > 0 ? '추' : '풍선'} 1개</button>`}
+                        ${scales[0].right.x !== 0 && html`<button class="dock-btn d-xpos" onClick=${() => moveSplitItem(0, 'right', 'x')}>오른쪽 ${gift ? '🎁' : '📦'} 1개</button>`}
+                        ${scales[0].right.num !== 0 && html`<button class="dock-btn d-pos" onClick=${() => moveSplitItem(0, 'right', 'num')}>오른쪽 ${scales[0].right.num > 0 ? '추' : '풍선'} 1개</button>`}
+                      `}
+                      ${splitReady && html`<button class="dock-btn d-green pulse-highlight" onClick=${confirmSplit}>✨ 똑같이 나눴어요! (저울 1대만 남기기)</button>`}
+                    </div>
+                  </div>`}
+              </div>
+
+              <div class="floating-dock" role="toolbar" aria-label="조작 도구">
+                ${!multi ? html`
+                  <div class=${'dock-section' + (!targetSide && !locked ? ' needs-select' : '')}>
+                    <span class="dock-label">① 대상:</span>
+                    ${[['both', '🔗 양변 동시'], ['left', '좌변만'], ['right', '우변만']].map(([v, label]) => html`
+                      <button key=${v} class=${'num-chip' + (targetSide === v ? ' active' : '')} aria-pressed=${targetSide === v} disabled=${locked} onClick=${pick(() => setTargetSide(v))}>${label}</button>`)}
+                  </div>
+                  <div class=${'dock-section' + (!stepSize && !locked ? ' needs-select' : '')}>
+                    <span class="dock-label">② 개수:</span>
+                    ${[1, 2, 3, 4, 5, 6].map(n => html`
+                      <button key=${n} class=${'num-chip' + (stepSize === n ? ' active' : '')} aria-pressed=${stepSize === n} disabled=${locked} onClick=${pick(() => setStepSize(n))}>${n}</button>`)}
+                  </div>
+                  <div class="dock-section">
+                    <span class="dock-label">③ 실행:</span>
+                    <button class=${'dock-btn d-pos' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('num', 1)}>🏋️ +${stepSize || '?'} 추</button>
+                    <button class=${'dock-btn d-neg' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('num', -1)}>🎈 −${stepSize || '?'} 풍선</button>
+                    ${tools.x && html`
+                      <button class=${'dock-btn d-xpos' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('x', 1)}>📦 +${stepSize || '?'}x</button>
+                      <button class=${'dock-btn d-xneg' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${() => handleAction('x', -1)}>📦 −${stepSize || '?'}x</button>`}
+                    ${tools.mul && html`<button class=${'dock-btn d-div' + (ready ? '' : ' locked-action')} disabled=${locked} onClick=${handleMultiply}>✖️ ${stepSize || '?'}배로 늘리기</button>`}
+                  </div>
+                  ${(tools.split || tools.negate) && html`
+                    <div class="dock-section">
+                      ${tools.split && html`<button class="dock-btn d-div" disabled=${cleared || animating} onClick=${handleAddScale}>⚖️ 빈 저울 가져오기</button>`}
+                      ${tools.negate && html`<button class="dock-btn d-div" disabled=${locked} onClick=${handleNegate}>🔁 ×(−1)</button>`}
+                    </div>`}
+                ` : html`
+                  <div class="dock-section">
+                    <button class="dock-btn d-div" disabled=${scales.length >= MAX_SCALES} onClick=${handleAddScale}>➕ 빈 저울 더 가져오기 (지금 ${scales.length}대)</button>
+                    <button class="dock-btn d-util" onClick=${cancelSplit}>✖ 나누기 취소</button>
+                  </div>`}
+                <div class="dock-section">
+                  <button class="dock-btn d-light" disabled=${animating || !g.past.length || cleared} onClick=${handleUndo}>↩ 되돌리기</button>
+                  <button class="dock-btn d-util" disabled=${animating} onClick=${handleReset}>🔄 리셋</button>
+                  ${(!step) && html`<button class="dock-btn d-util" disabled=${animating} onClick=${newProblem}>🎲 새 문제</button>`}
+                </div>
+              </div>
+            </main>
+
+            <aside class=${'notebook-sidebar' + (showNote ? ' mobile-open' : '')} aria-label="풀이 노트">
+              <div class="notebook-header">
+                <span>📓 풀이 노트 <span style="font-size:0.75rem;color:#64748b">${g.log.length - 1}단계</span></span>
+                <div style="display:flex;gap:6px">
+                  <button class="mini-btn" onClick=${copyNote}>📋 복사</button>
+                  ${narrow && html`<button class="mini-btn" onClick=${() => setShowNote(false)}>✖ 닫기</button>`}
+                </div>
+              </div>
+              <div class="notebook-body">
+                ${g.log.map((it, i) => html`
+                  <div key=${i} class=${'log-step' + (i === 0 ? ' first' : '')}>
+                    <div class="log-action">${i === 0 ? '📌 시작: ' + it.action : `Step ${i}. ${it.action}`}</div>
+                    <div class="log-eq">${it.eq}</div>
+                    ${it.note && html`<div class="log-note">${it.note}</div>`}
+                  </div>`)}
+                ${cleared && (hasBoxes || gift) && html`
+                  <div class="log-step final">
+                    <div class="log-action" style="color:#15803d">🎉 상자 1개의 무게 구하기 완료!</div>
+                    <div class="log-eq" style="color:#15803d">∴ ${gift ? '🎁' : 'x'} = ${sgn(secret)}</div>
+                  </div>`}
+              </div>
+              <div class="notebook-footer">
+                💡 <b>조작 방법:</b> <b>① 대상</b>과 <b>② 개수</b>를 스스로 정한 뒤 <b>③ 실행</b>을 누르세요. 실수했다면 <b>↩ 되돌리기</b>(Ctrl+Z).
+              </div>
+            </aside>
           </div>
 
-          {/* 2. 메인 워크스페이스 */}
-          <div className="main-workspace">
-            <div className="canvas-section">
-              
-              {/* 상단 HUD */}
-              <div className="canvas-hud">
-                <div className={`goal-guide-card ${stage === 0 ? 'tutorial-card' : ''} ${multiScales ? 'split-card' : ''}`}>
-                  <div className="goal-badge">{guide.badge}</div>
-                  <div className="goal-title">{guide.title}</div>
-                  <div className="goal-sub">💡 {guide.sub}</div>
-                </div>
-
-                <div className="hud-right-group">
-                  <div className="equation-hud">
-                    <span>{formatSide(left, isGiftBoxMode)}</span>
-                    <span className={`sign-badge ${leftWeight === rightWeight ? 'equal' : 'unequal'}`}>
-                      {leftWeight === rightWeight ? '=' : (leftWeight > rightWeight ? '>' : '<')}
-                    </span>
-                    <span>{formatSide(right, isGiftBoxMode)}</span>
-                  </div>
-
-                  <div className="moves-hud">
-                    <div className="count">이동: {moves}회</div>
-                    <div className="target">★3 목표: {optimalMoves}회</div>
-                    <div style={{letterSpacing:'2px', fontSize:'0.9rem'}}>
-                      <span style={{color: currentStars >= 1 ? '#f59e0b' : '#cbd5e1'}}>★</span>
-                      <span style={{color: currentStars >= 2 ? '#f59e0b' : '#cbd5e1'}}>★</span>
-                      <span style={{color: currentStars >= 3 ? '#f59e0b' : '#cbd5e1'}}>★</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 클리어 시 상단 팝업 */}
-              {isCleared && (
-                <div className="clear-floating-banner">
-                  <div style={{fontSize:'1.6rem'}}>{currentStars === 3 ? "⭐⭐⭐" : currentStars === 2 ? "⭐⭐☆" : "⭐☆☆"}</div>
-                  <div style={{maxWidth: '420px'}}>
-                    <div style={{fontWeight:900, color:'#065f46', fontSize:'0.92rem'}}>
-                      {stage === 0 ? TUTORIAL_STEPS[tutIdx].clearComment : `정답입니다! 미지수 x의 무게는 ${secretX} 입니다! 🎉`}
-                    </div>
-                    {stage > 0 && (
-                      <div style={{fontSize:'0.76rem', color:'#047857', marginTop:'2px'}}>
-                        이동 기록: {moves}회 (목표 {optimalMoves}회)
-                      </div>
-                    )}
-                  </div>
-                  {stage > 0 && currentStars < 3 && (
-                    <button className="dock-btn d-xpos" onClick={handleReset}>🔄 별3 재도전</button>
-                  )}
-                  <button className="dock-btn pulse-highlight" style={{background:'#16a34a', color:'white', padding:'8px 14px'}} onClick={handleNextButton}>
-                    {stage === 0 && tutIdx < 3 ? `다음 미션 (${tutIdx + 2}/4) ▶` : (stage === 0 ? "🚀 Stage 1 출발! ▶" : "다음 문제 ▶")}
-                  </button>
-                </div>
-              )}
-
-              {/* 에러/안내 메시지 */}
-              {msg && !isCleared && (
-                <div style={{position:'absolute', top: isMobile ? '115px' : '92px', maxWidth:'92%', textAlign:'center', background:'#fef2f2', border:'2px solid #f87171', color:'#dc2626', padding:'7px 14px', borderRadius:'16px', fontWeight:800, fontSize:'0.8rem', zIndex:20, boxShadow:'0 4px 12px rgba(0,0,0,0.12)'}}>
-                  {msg}
-                </div>
-              )}
-
-              {/* 중앙 양팔저울 무대 */}
-              <div className="scale-stage-center">
-                {!multiScales ? (
-                  <ScaleView 
-                    left={left} right={right} tiltAngle={tiltAngle}
-                    isCleared={isCleared} secretX={secretX}
-                    poofSide={poofSide} tempBalloons={tempBalloons}
-                    onItemClick={handleItemDirectClick}
-                    stage={stage} isGiftBox={isGiftBoxMode}
-                    scaleFactor={mainScaleFactor}
-                  />
-                ) : (
-                  <div className="multi-scales-workspace">
-                    <div className="mini-scales-container">
-                      {multiScales.map((s, idx) => {
-                        const sLW = s.left.x * secretX + s.left.num;
-                        const sRW = s.right.x * secretX + s.right.num;
-                        const sTilt = Math.max(-18, Math.min(18, (sRW - sLW) * 4));
-                        const sSign = sLW === sRW ? '=' : (sLW > sRW ? '>' : '<');
-
-                        return (
-                          <div key={idx} className={`mini-scale-card ${idx === 0 ? 'source-card' : ''} ${splitReady ? 'equal-ready' : ''}`}>
-                            <div className="mini-badge">
-                              {idx === 0 ? "📦 1번 저울 (터치➔이동)" : `⚖️ ${idx + 1}번 저울 (터치➔복귀)`}
-                            </div>
-                            <div style={{ fontWeight: 900, fontSize: '0.88rem', marginTop: '3px', color: sLW === sRW ? '#059669' : '#dc2626' }}>
-                              {formatSide(s.left, isGiftBoxMode)} {sSign} {formatSide(s.right, isGiftBoxMode)}
-                            </div>
-                            <ScaleView
-                              left={s.left} right={s.right} tiltAngle={sTilt}
-                              stage={stage} isGiftBox={isGiftBoxMode} showRoleTag={false}
-                              scaleFactor={miniScaleFactor}
-                              onItemClick={(side, type) => handleMultiScaleItemClick(idx, side, type)}
-                            />
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="split-control-bar">
-                      <button className="dock-btn d-div" disabled={multiScales.length >= 4} onClick={handleAddEmptyScale}>
-                        ➕ 빈 저울 더 가져오기 ({multiScales.length}대)
-                      </button>
-                      {splitReady && (
-                        <button className="dock-btn d-green pulse-highlight" onClick={confirmEqualSplit}>
-                          ✨ 똑같이 나눴어요! (저울 1대만 남기기)
-                        </button>
-                      )}
-                      <button className="dock-btn d-util" onClick={cancelSplitMode}>
-                        ✖ 나누기 취소
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* 3. 하단 플로팅 액션 독 */}
-              <div className="floating-dock">
-                <div className={`dock-section ${!targetSide && !multiScales && !isCleared ? 'needs-select' : ''}`}>
-                  <span className="dock-label">① 대상:</span>
-                  <button
-                    className={`sync-chip ${targetSide === 'both' ? 'active' : ''}`}
-                    disabled={!!multiScales || isCleared || isAnimating}
-                    onClick={() => { SoundFX.selectPop(); setTargetSide('both'); setMsg(""); }}
-                  >
-                    🔗 양변 동시
-                  </button>
-                  <button
-                    className={`num-chip ${targetSide === 'left' ? 'active' : ''}`}
-                    disabled={!!multiScales || isCleared || isAnimating}
-                    style={{width:'auto', padding:'0 7px'}}
-                    onClick={() => { SoundFX.selectPop(); setTargetSide('left'); setMsg(""); }}
-                  >
-                    좌변만
-                  </button>
-                  <button
-                    className={`num-chip ${targetSide === 'right' ? 'active' : ''}`}
-                    disabled={!!multiScales || isCleared || isAnimating}
-                    style={{width:'auto', padding:'0 7px'}}
-                    onClick={() => { SoundFX.selectPop(); setTargetSide('right'); setMsg(""); }}
-                  >
-                    우변만
-                  </button>
-                </div>
-
-                <div className={`dock-section ${!stepSize && !multiScales && !isCleared ? 'needs-select' : ''}`}>
-                  <span className="dock-label">② 개수:</span>
-                  {[1, 2, 3, 4, 5, 6].map(n => (
-                    <button
-                      key={n}
-                      className={`num-chip ${stepSize === n ? 'active' : ''}`}
-                      disabled={!!multiScales || isCleared || isAnimating}
-                      onClick={() => { SoundFX.selectPop(); setStepSize(n); setMsg(""); }}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="dock-section">
-                  <span className="dock-label">③ 실행:</span>
-                  <button
-                    className={`dock-btn d-pos ${!isActionReady ? 'locked-action' : ''}`}
-                    disabled={!!multiScales || isCleared || isAnimating}
-                    onClick={() => handleAction('num', 1)}
-                  >
-                    🏋️ +{stepSize || '?'} 추
-                  </button>
-                  <button
-                    className={`dock-btn d-neg ${!isActionReady ? 'locked-action' : ''}`}
-                    disabled={!!multiScales || isCleared || isAnimating}
-                    onClick={() => handleAction('num', -1)}
-                  >
-                    🎈 -{stepSize || '?'} 풍선(빼기)
-                  </button>
-                </div>
-
-                {(stage >= 4 || right.x !== 0) && (
-                  <div className="dock-section">
-                    <button
-                      className={`dock-btn d-xpos ${!isActionReady ? 'locked-action' : ''}`}
-                      disabled={!!multiScales || isCleared || isAnimating}
-                      onClick={() => handleAction('x', 1)}
-                    >
-                      📦 +{stepSize || '?'}x
-                    </button>
-                    <button
-                      className={`dock-btn d-xneg ${!isActionReady ? 'locked-action' : ''}`}
-                      disabled={!!multiScales || isCleared || isAnimating}
-                      onClick={() => handleAction('x', -1)}
-                    >
-                      📦 -{stepSize || '?'}x
-                    </button>
-                  </div>
-                )}
-
-                {(stage >= 2 || left.x > 1 || (stage === 0 && tutIdx === 3)) && (
-                  <div className="dock-section">
-                    <button
-                      className="dock-btn d-div"
-                      disabled={isCleared || isAnimating || (multiScales && multiScales.length >= 4)}
-                      onClick={handleAddEmptyScale}
-                    >
-                      ⚖️ 빈 저울 가져오기
-                    </button>
-                  </div>
-                )}
-
-                <div className="dock-section">
-                  <button className="dock-btn d-util" disabled={isAnimating} onClick={handleReset}>🔄 리셋</button>
-                  {stage > 0 && (
-                    <button className="dock-btn d-util" disabled={isAnimating} onClick={() => generateProblem(stage)}>🎲 새 문제</button>
-                  )}
-                </div>
-              </div>
-
-            </div>
-
-            {/* 우측 사이드바: 실시간 수학 풀이 공책 (모바일에서는 버튼 클릭 시 오버레이로 열림) */}
-            <div className={`notebook-sidebar ${showMobileNote ? 'mobile-open' : ''}`}>
-              <div className="notebook-header">
-                <span>📓 실시간 풀이 노트</span>
-                <div style={{display:'flex', alignItems:'center', gap:'8px'}}>
-                  <span style={{fontSize:'0.75rem', color:'#64748b'}}>{history.length - 1}단계</span>
-                  {isMobile && (
-                    <button className="dock-btn d-util" style={{padding:'4px 10px'}} onClick={() => setShowMobileNote(false)}>
-                      ✖ 닫기
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="notebook-body">
-                {history.map((item, idx) => (
-                  <div key={idx} className="log-step" style={{borderLeftColor: idx === 0 ? '#64748b' : '#3b82f6'}}>
-                    <div className="log-action">{idx === 0 ? "📌 시작 상태" : `Step ${idx}. ${item.action}`}</div>
-                    <div className="log-eq">{item.eq}</div>
-                  </div>
-                ))}
-                {isCleared && (stage > 0 || isGiftBoxMode) && (
-                  <div className="log-step" style={{borderLeftColor:'#16a34a', background:'#f0fdf4'}}>
-                    <div className="log-action" style={{color:'#15803d'}}>🎉 상자 1개의 무게 구하기 완료!</div>
-                    <div className="log-eq" style={{color:'#16a34a'}}>
-                      ∴ {isGiftBoxMode ? '🎁' : 'x'} = {secretX}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="notebook-footer">
-                💡 <b>조작 방법:</b> 하단에서 <b>① 대상</b>과 <b>② 개수</b>를 스스로 생각하여 선택한 뒤 <b>③ 실행 버튼</b>을 누르세요!
-              </div>
-            </div>
-
-          </div>
-
-          {/* ✏️ 직접 문제 만들기 모달 */}
-          {showCustomModal && (
-            <div className="modal-backdrop" onClick={() => setShowCustomModal(false)}>
-              <div className="modal-card" onClick={e => e.stopPropagation()}>
-                <h3>✏️ 내 방정식 문제 직접 만들기</h3>
-                <p style={{fontSize:'0.8rem', color:'#64748b', margin:'0 0 12px 0'}}>
-                  좌변의 x 계수와 상수항, 우변의 x 계수, 그리고 정답(x)을 입력하면 우변의 숫자가 자동으로 맞춰집니다!
-                </p>
-                <div className="custom-input-row">
-                  <input type="number" min="1" max="4" value={customForm.lx} onChange={e => setCustomForm({...customForm, lx: e.target.value})} />
+          ${modal === 'custom' && html`
+            <div class="modal-backdrop" onClick=${() => setModal(null)}>
+              <div class="modal-card" role="dialog" aria-label="문제 만들기" onClick=${e => e.stopPropagation()}>
+                <h3>✏️ 내 방정식 문제 만들기</h3>
+                <p style="margin:0 0 10px">빈칸과 정답(x)을 넣으면 우변의 숫자가 자동으로 맞춰집니다.</p>
+                <div class="custom-input-row">
+                  <input type="number" aria-label="좌변 x의 개수" min="1" max="4" value=${form.lx} onInput=${e => setForm({ ...form, lx: e.target.value })} />
                   <span>x + (</span>
-                  <input type="number" min="-5" max="6" value={customForm.lnum} onChange={e => setCustomForm({...customForm, lnum: e.target.value})} />
-                  <span>) = </span>
-                  <input type="number" min="0" max="3" value={customForm.rx} onChange={e => setCustomForm({...customForm, rx: e.target.value})} />
+                  <input type="number" aria-label="좌변의 숫자" min="-9" max="9" value=${form.lnum} onInput=${e => setForm({ ...form, lnum: e.target.value })} />
+                  <span>) =</span>
+                  <input type="number" aria-label="우변 x의 개수" min="0" max="3" value=${form.rx} onInput=${e => setForm({ ...form, rx: e.target.value })} />
                   <span>x + <b>?</b></span>
                 </div>
-                <div className="custom-input-row" style={{background:'#fef3c7'}}>
-                  <span>숨겨진 정답 x = </span>
-                  <input type="number" min="1" max="6" value={customForm.xval} onChange={e => setCustomForm({...customForm, xval: e.target.value})} />
+                <div class="custom-input-row" style="background:#fef3c7">
+                  <span>숨겨진 정답 x =</span>
+                  <input type="number" aria-label="정답 x" min="-6" max="6" value=${form.x} onInput=${e => setForm({ ...form, x: e.target.value })} />
                 </div>
-                <div style={{display:'flex', justifyContent:'flex-end', gap:'8px', marginTop:'14px'}}>
-                  <button className="dock-btn d-util" onClick={() => setShowCustomModal(false)}>취소</button>
-                  <button className="dock-btn d-pos" onClick={applyCustomProblem}>⚖️ 이 문제로 저울 세팅하기</button>
+                ${customProb.error
+                  ? html`<div class="preview-row bad">⚠️ ${customProb.error}</div>`
+                  : html`<div class="preview-row">${fmt(customProb.l)} = ${fmt(customProb.r)}</div>`}
+                ${shareLink && html`<input class="link-box" readonly value=${shareLink} aria-label="문제 링크" onFocus=${e => e.target.select()} />`}
+                <div class="modal-actions">
+                  <button class="dock-btn d-util" onClick=${() => setModal(null)}>취소</button>
+                  <button class="dock-btn d-light" disabled=${!!customProb.error} onClick=${makeLink}>🔗 링크 만들기</button>
+                  <button class="dock-btn d-pos" disabled=${!!customProb.error} onClick=${applyCustom}>⚖️ 이 문제로 시작</button>
                 </div>
               </div>
-            </div>
-          )}
+            </div>`}
 
-        </div>
-      );
+          ${modal === 'help' && html`
+            <div class="modal-backdrop" onClick=${() => setModal(null)}>
+              <div class="modal-card" role="dialog" aria-label="도움말" onClick=${e => e.stopPropagation()}>
+                <h3>❓ 이렇게 해요</h3>
+                <ul>
+                  <li><b>추(+1)</b>는 접시를 무겁게, <b>풍선(−1)</b>은 가볍게 해요. 추와 풍선이 만나면 "펑!" 하고 0이 됩니다.</li>
+                  <li><b>① 대상</b>(어느 접시) → <b>② 개수</b> → <b>③ 실행</b> 순서로 조작해요.</li>
+                  <li>저울이 <b>수평(=)</b>을 유지해야 등식이 성립해요. 그래서 <b>양변에 똑같이</b> 해야 합니다.</li>
+                  <li>상자가 여러 개면 <b>⚖️ 빈 저울 가져오기</b>로 똑같이 나누어 담아요. (나눗셈)</li>
+                  <li>목표: 한쪽에 <b>x 상자 1개</b>, 반대쪽에 <b>숫자만</b> 남기기!</li>
+                  <li><b>↩ 되돌리기</b>로 한 단계씩 돌아갈 수 있어요. (Ctrl+Z)</li>
+                  <li>적은 횟수로 풀수록 별을 많이 받아요. 같은 조작을 이어서 하면 1회로 셉니다.</li>
+                </ul>
+                <p style="margin:0"><b>선생님께:</b> [✏️ 문제 만들기]에서 만든 문제는 [🔗 링크 만들기]로 학생에게 그대로 보낼 수 있어요. 별·기록은 이 기기의 브라우저에만 저장됩니다.</p>
+                <div class="modal-actions">
+                  <button class="dock-btn d-neg" onClick=${resetRecords}>🗑 내 기록 지우기</button>
+                  <button class="dock-btn d-pos" onClick=${() => setModal(null)}>닫기</button>
+                </div>
+              </div>
+            </div>`}
+        </div>`;
     }
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<App />);
+    render(html`<${App} />`, document.getElementById('root'));
+  })();
   </script>
 </body>
 </html>
